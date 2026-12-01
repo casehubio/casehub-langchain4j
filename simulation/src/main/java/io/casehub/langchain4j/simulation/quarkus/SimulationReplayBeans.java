@@ -16,10 +16,15 @@ import jakarta.enterprise.event.Observes;
 import jakarta.enterprise.inject.Alternative;
 import jakarta.enterprise.inject.Any;
 import jakarta.enterprise.inject.Instance;
+import jakarta.enterprise.inject.Default;
 import jakarta.enterprise.inject.Produces;
+import jakarta.enterprise.inject.spi.Bean;
+import jakarta.enterprise.inject.spi.BeanManager;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
+import org.jboss.logging.Logger;
 
 /**
  * Replay: the default {@link ChatModel} and {@link StreamingChatModel} answer from the simulation
@@ -32,6 +37,8 @@ public class SimulationReplayBeans {
 
     /** Above the other casehub-langchain4j alternatives; application alternatives should stay below 100. */
     public static final int PRIORITY = 500;
+
+    private static final Logger LOG = Logger.getLogger(SimulationReplayBeans.class);
 
     @Produces
     @ApplicationScoped
@@ -57,9 +64,34 @@ public class SimulationReplayBeans {
         return SimulatedStreamingChatModel.builder().simulation(simulation).listeners(list(listeners)).build();
     }
 
-    /** Loads the corpus at startup, so a missing or broken config fails the application, not the first call. */
-    void loadAtStartup(@Observes StartupEvent event, ChatSimulation simulation) {
+    /**
+     * Loads the corpus at startup, so a missing or broken config fails the application, not the first
+     * call, and warns about models replay does not replace.
+     */
+    void loadAtStartup(@Observes StartupEvent event, ChatSimulation simulation, BeanManager beanManager) {
         simulation.keys();
+        List<String> unreplaced = unreplacedModels(beanManager);
+        if (!unreplaced.isEmpty()) {
+            LOG.warnf("casehub-langchain4j-simulation replay replaces the default ChatModel and StreamingChatModel only;"
+                    + " these models still call the real provider: %s", unreplaced);
+        }
+    }
+
+    /** Qualified chat model beans (e.g. {@code @ModelName}) that replay leaves in place. */
+    static List<String> unreplacedModels(BeanManager beanManager) {
+        List<String> found = new ArrayList<>();
+        for (Class<?> type : List.of(ChatModel.class, StreamingChatModel.class)) {
+            for (Bean<?> bean : beanManager.getBeans(type, Any.Literal.INSTANCE)) {
+                boolean isDefault = bean.getQualifiers().stream().anyMatch(Default.class::isInstance);
+                if (!isDefault && bean.getBeanClass() != SimulationReplayBeans.class) {
+                    found.add(type.getSimpleName() + " " + bean.getQualifiers().stream()
+                            .filter(q -> !(q instanceof Any))
+                            .map(Object::toString)
+                            .toList());
+                }
+            }
+        }
+        return found;
     }
 
     static ChatSimulation load(Optional<String> config, String key) {

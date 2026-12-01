@@ -512,8 +512,10 @@ ChatModelListener capture = CapturingChatModelListener.toFile("target/captured.y
 ```
 
 **Known limits:** hand-built models without listeners are not captured; Quarkus replay replaces the
-default model only (not `@ModelName` models); text-only messages (other content is rejected);
-streaming replay emits the whole text as one partial response.
+default model only — `@ModelName` models still call the real provider, and startup logs a WARN naming
+them; text-only messages (other content is rejected); streaming replay emits the whole text as one
+partial response. Capture keeps a `<capture-file>.lock` next to the file so several writers (cached
+test contexts, parallel forks) never lose records — add it to `.gitignore`.
 
 **Artifacts:** `casehub-langchain4j-simulation` (Quarkus), `casehub-langchain4j-simulation-spring`
 (Spring Boot), `casehub-langchain4j-simulation-core` (plain Java)
