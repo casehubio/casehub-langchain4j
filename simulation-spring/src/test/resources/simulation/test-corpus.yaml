@@ -1,0 +1,7 @@
+chat-model.chat:
+  - key: "user:hello"
+    input:
+      messages:
+        - { role: USER, text: "hello" }
+    output:
+      text: "Hello! How can I help?"

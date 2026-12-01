@@ -41,6 +41,7 @@
         <module>tracking-spring</module>
         <module>simulation-core</module>
         <module>simulation</module>
+        <module>simulation-spring</module>
         <module>bom</module>
         <module>examples</module>
     </modules>
@@ -112,6 +113,11 @@
             <dependency>
                 <groupId>io.casehub.langchain4j</groupId>
                 <artifactId>casehub-langchain4j-simulation</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.casehub.langchain4j</groupId>
+                <artifactId>casehub-langchain4j-simulation-spring</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>

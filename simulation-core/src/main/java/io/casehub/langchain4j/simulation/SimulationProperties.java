@@ -1,9 +1,9 @@
-package io.casehub.langchain4j.simulation.quarkus;
+package io.casehub.langchain4j.simulation;
 
 /** Configuration property names of the agent simulation module. */
 public final class SimulationProperties {
 
-    /** {@code off} (default), {@code replay} or {@code capture}; a build-time property in Quarkus. */
+    /** {@code off} (default), {@code replay} or {@code capture}; a build-time property in Quarkus, a runtime property in Spring Boot. */
     public static final String MODE = "casehub.langchain4j.simulation.mode";
 
     /** The platform {@code simulation.yaml} replay answers from. */
