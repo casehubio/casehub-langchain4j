@@ -137,4 +137,19 @@ class CaptureTest {
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining(broken.toString());
     }
+
+    @Test
+    void twoWritersOnOneFile_keepEveryRecord(@TempDir Path dir) throws Exception {
+        Path captured = dir.resolve("captured.yaml");
+        CorpusFileWriter contextA = new CorpusFileWriter(captured);
+        CorpusFileWriter contextB = new CorpusFileWriter(captured);
+
+        contextA.append("k1", Map.of("messages", List.of()), Map.of("text", "one"));
+        contextB.append("k2", Map.of("messages", List.of()), Map.of("text", "two"));
+        contextA.append("k3", Map.of("messages", List.of()), Map.of("text", "three"));
+        boolean duplicate = contextB.append("k1", Map.of("messages", List.of()), Map.of("text", "again"));
+
+        assertThat(records(captured)).hasSize(3);
+        assertThat(duplicate).isFalse();
+    }
 }
