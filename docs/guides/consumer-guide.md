@@ -426,6 +426,98 @@ DefaultRetrievalAugmentor.builder()
 
 **Artifacts:** `casehub-langchain4j-tracking` (Quarkus), `casehub-langchain4j-tracking-spring` (Spring Boot)
 
+### simulation — deterministic, corpus-driven tests for AI services
+
+**What it does:** answers your AI services' model calls from a versioned corpus instead of a real
+LLM (**replay**), and records real traffic into that corpus during development (**capture**). Built
+on CaseHub platform's simulation runtime — its strategies, profiles and overlays.
+
+**Nothing happens unless you set the mode.** Unlike the other modules, simulation is never
+classpath-activated: a silently replaced production model would be an incident.
+
+| `casehub.langchain4j.simulation.mode` | Effect |
+|---|---|
+| `off` (default) | Nothing is registered or replaced |
+| `replay` | The default `ChatModel` and `StreamingChatModel` answer from the corpus (Spring Boot: every such bean) |
+| `capture` | Real models run unchanged; every successful exchange is appended to the capture file |
+
+In Quarkus the mode is read at build time (set it in the test profile or `%test.` config); in
+Spring Boot at startup.
+
+**Capture → replay workflow.** Run your app or tests once against the real model with
+`mode=capture` and `capture-file=src/test/resources/simulation/captured.yaml`; then point a
+platform `simulation.yaml` at that file and switch to `mode=replay`:
+
+```yaml
+# src/test/resources/simulation/simulation.yaml
+methods:
+  chat-model.chat:
+    strategy: key
+    corpus-files:
+      - classpath:simulation/captured.yaml
+```
+
+```properties
+casehub.langchain4j.simulation.mode=replay
+casehub.langchain4j.simulation.config=classpath:simulation/simulation.yaml
+```
+
+A request the corpus cannot answer fails with `ChatSimulationMissException`, naming the key — replay
+never calls a real model.
+
+**The corpus.** One record per model call, method `chat-model.chat`. Captured files hold the whole
+request; hand-written entries may be shorter:
+
+```yaml
+chat-model.chat:
+  - input:
+      messages:
+        - { role: SYSTEM, text: "You are a banking assistant." }
+        - { role: USER, text: "What is the balance for account acc-100?" }
+      tools: [getBalance]
+    output:
+      text: "The balance for account acc-100 is £3,245.00"
+  - input:
+      messages:
+        - { role: USER, text: "Transfer £500 from acc-100 to acc-200" }
+    output:
+      toolCalls:
+        - { id: call-1, name: transfer, arguments: '{"from":"acc-100","to":"acc-200","amount":500}' }
+```
+
+Roles are `SYSTEM`, `USER`, `AI` (with `toolCalls`) and `TOOL` (with `toolCallId`, `toolName`,
+`text`); `arguments` may be a JSON string or a YAML map. Output takes `text`, `toolCalls`,
+`finishReason` and `tokenUsage: { input, output }`.
+
+**Keys.** `casehub.langchain4j.simulation.key=conversation` (default) keys a record on the whole
+conversation — every message, tool call and result, and the tools offered — so multi-turn replay is
+exact. `last-user-message` keys on the last user message only, for hand-written corpora that leave
+out the history. Both replace UUIDs and ISO timestamps with placeholders. Entries without a `key`
+get one computed; an explicit `key` is used as written.
+
+**Strategies.** `strategy: key` is the one that matches on the request. `seq`, `replay` and `rand`
+are accepted for scripted or load tests but ignore what was asked (`replay` returns the next recorded
+answer). Nearest-match is not supported yet.
+
+**Profiles and overlays.** Inject `ChatSimulation` (replay mode) to switch per test:
+`pushProfile("name")` / `popOverlay(overlay)` / `popAll()`. A profile adds records; for a question
+the base corpus already answers, key lookup returns the base answer. Overlays pushed on
+`ChatSimulation.runtime()` directly must carry explicit keys.
+
+**Plain Java tests:**
+
+```java
+ChatModel model = SimulatedChatModel.builder().config("classpath:simulation/simulation.yaml").build();
+ChatModelListener capture = CapturingChatModelListener.toFile("target/captured.yaml", ChatKeys.conversation());
+```
+
+**Known limits:** hand-built models without listeners are not captured; Quarkus replay replaces the
+default model only (not `@ModelName` models); text-only messages (other content is rejected);
+streaming replay emits the whole text as one partial response.
+
+**Artifacts:** `casehub-langchain4j-simulation` (Quarkus), `casehub-langchain4j-simulation-spring`
+(Spring Boot), `casehub-langchain4j-simulation-core` (plain Java)
+
 ## Configuration Reference
 
 | Property | Default | Description |
@@ -438,6 +530,10 @@ DefaultRetrievalAugmentor.builder()
 | `casehub.langchain4j.hybrid-search.corpora` | — (required to use the retriever) | Comma-separated neocortex corpus names |
 | `casehub.langchain4j.hybrid-search.max-results` | `10` | Most contents one retrieval returns |
 | `casehub.langchain4j.tracking.corpus` | `default` | Corpus name recorded for every tracked retrieval |
+| `casehub.langchain4j.simulation.mode` | `off` | `off`, `replay` or `capture` (build time in Quarkus) |
+| `casehub.langchain4j.simulation.config` | — (required in replay) | Platform `simulation.yaml`: `classpath:`, `file:` or a path |
+| `casehub.langchain4j.simulation.capture-file` | — (required in capture) | Corpus file capture writes: `file:` or a path |
+| `casehub.langchain4j.simulation.key` | `conversation` | `conversation` or `last-user-message` |
 
 audit and tenancy have no configuration.
 
@@ -493,6 +589,7 @@ Runnable, offline examples live in the `examples` module, each with a test:
   the same conversation ID and never see each other.
 - `QueryRewritingExample` — multi-query and HyDE augmentors that record each question once and
   merge passages several queries found ([recipe](query-rewriting.md)).
+- `SimulationExample` — capture a model's answer into a corpus file, then replay it offline.
 
 ```bash
 mvn test -pl examples -am

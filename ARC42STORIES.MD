@@ -341,7 +341,7 @@ Any module beyond Phase 1 requires documented justification in its README:
 | J1: Foundation | — | Scaffold, CI, BOM, workspace, docs | C1 | ✅ |
 | J2: Enterprise Concerns | 1 | Audit, tenancy, governance, hybrid-search, CRAG, retrieval tracking | C2–C9 | ✅ C2–C5, C8, C9 done; C6, C7 dropped (#32) |
 | J3: Distributed Agent Capabilities | 2 | Reframed in #32 — C14, C17 shipped in C4; C15, C16 dropped; C10–C13, C18 moved to J5 | C10–C18 | ↪️ no chapters left |
-| J4: Community Pipeline | 3 | NLP templating, agent simulation, CBR memory, MCP playbook guide (epic #35) | C31, C32, C19, C33 (C20 dropped; C21, C22 parked) | 🔲 |
+| J4: Community Pipeline | 3 | NLP templating, agent simulation, CBR memory, MCP playbook guide (epic #35) | C31, C32, C19, C33 (C20 dropped; C21, C22 parked) | 🚧 C32 done |
 | J5: Platform Orchestration | 4 | Engine case lifecycle + execution kernel + DAG + ReAct, agency patterns + protocols + prompt optimisation, full integration guide; eidos, qhorus and peer trust as reference-architecture topics | C23–C30, C10–C13, C18 | 🔲 |
 
 Status legend: ✅ done · 🔲 planned · ❌ dropped · ↪️ delivered elsewhere or moved · ⏸ parked (not in the current pipeline).
@@ -421,7 +421,7 @@ flowchart LR
 | 29 | Blocks Prompt Optimisation | J5 | 4 | L5 | 🔲 |
 | 30 | Full Platform Integration Guide | J5 | 4 | L5 | 🔲 |
 | 31 | NLP Template Rendering + Extraction | J4 | 3 | L1, L2, L3 | 🔲 #37 |
-| 32 | Agent Simulation | J4 | 3 | L1, L2, L3 | 🔲 #41 |
+| 32 | Agent Simulation | J4 | 3 | L1, L2, L3 | ✅ #41 |
 | 33 | MCP Playbook Integration Guide | J4 | 3 | L5 | 🔲 #40 |
 
 ### §9.4 Chapter Entries
@@ -872,13 +872,15 @@ Agents write natural language; templates render structured data into prose for t
 
 #### C32 — Agent Simulation (Phase 3)
 
-**Journey:** J4 | **Sequence:** 32 of 33 | **Status:** 🔲 (#41)
+**Journey:** J4 | **Sequence:** 32 of 33 | **Status:** ✅ (#41)
 **Justification:** Different category — testing infrastructure; LC4j has no simulation framework.
 
 **What this delivers**
-`SimulatedChatModel` — a LangChain4j `ChatModel` backed by platform's simulation runtime: prompt→response corpora in YAML, capture of real traffic and deterministic replay in CI, key-lookup / sequential / nearest-match / recorded-replay / random strategies, overlay stack per test, normalised keys (UUIDs and timestamps stripped).
+Deterministic, corpus-driven tests for LangChain4j AI services. `replay` answers model calls from a platform simulation corpus (method `chat-model.chat`) and never calls a real model; `capture` records real exchanges into a corpus file replay reads unchanged. Keys cover the whole conversation by default (UUIDs and timestamps normalised), so multi-turn and tool-call replay is exact. Activation is explicit (`casehub.langchain4j.simulation.mode`), never by classpath. Built on platform's `SimulationRuntime` (strategies, profiles, overlays); nearest-match is deferred. Design: `docs/superpowers/specs/2026-12-01-agent-simulation-design.md`.
 
-**Depends on:** platform `simulation-api`, `simulation-core`, `agent-simulation-core`; YAML corpora (platform#968, closed).
+**Key classes:** `SimulatedChatModel`, `SimulatedStreamingChatModel`, `CapturingChatModelListener` + `CorpusFileWriter`, `ChatSimulation` (keyed runtime, profiles), `ChatKeys`, `ChatSimulationCodec`; Quarkus `SimulationReplayBeans` / `SimulationCaptureBeans`; Spring `SimulationAutoConfiguration`.
+
+**Depends on:** platform `simulation-api`, `simulation-core`, `simulation-config-core`.
 
 **Issues**
 - #41 — agent simulation (core + quarkus + spring)
