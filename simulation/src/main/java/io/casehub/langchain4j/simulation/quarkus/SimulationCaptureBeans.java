@@ -2,6 +2,7 @@ package io.casehub.langchain4j.simulation.quarkus;
 
 import io.casehub.langchain4j.simulation.CapturingChatModelListener;
 import io.casehub.langchain4j.simulation.ChatKeys;
+import io.casehub.langchain4j.simulation.SimulationProperties;
 import io.quarkus.arc.properties.IfBuildProperty;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Produces;

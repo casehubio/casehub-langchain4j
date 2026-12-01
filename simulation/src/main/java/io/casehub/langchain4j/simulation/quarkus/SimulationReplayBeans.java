@@ -4,6 +4,7 @@ import dev.langchain4j.model.chat.ChatModel;
 import dev.langchain4j.model.chat.StreamingChatModel;
 import dev.langchain4j.model.chat.listener.ChatModelListener;
 import io.casehub.langchain4j.simulation.ChatKeys;
+import io.casehub.langchain4j.simulation.SimulationProperties;
 import io.casehub.langchain4j.simulation.ChatSimulation;
 import io.casehub.langchain4j.simulation.SimulatedChatModel;
 import io.casehub.langchain4j.simulation.SimulatedStreamingChatModel;
