@@ -1,0 +1,28 @@
+methods:
+  chat-model.chat:
+    strategy: key
+    corpus:
+      - input:
+          messages:
+            - { role: USER, text: "What is the balance for account acc-100?" }
+        output:
+          text: "The balance for account acc-100 is £3,245.00"
+      - input:
+          messages:
+            - { role: USER, text: "Transfer £500 from acc-100 to acc-200" }
+        output:
+          toolCalls:
+            - { id: call-1, name: transfer, arguments: '{"from":"acc-100","to":"acc-200","amount":500}' }
+    corpus-files:
+      - classpath:simulation/test-corpus.yaml
+
+profiles:
+  alt:
+    methods:
+      chat-model.chat:
+        corpus:
+          - input:
+              messages:
+                - { role: USER, text: "Is the branch open today?" }
+            output:
+              text: "Yes, until 17:00."
