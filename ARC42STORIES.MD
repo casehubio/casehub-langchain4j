@@ -341,7 +341,7 @@ Any module beyond Phase 1 requires documented justification in its README:
 | J1: Foundation | — | Scaffold, CI, BOM, workspace, docs | C1 | ✅ |
 | J2: Enterprise Concerns | 1 | Audit, tenancy, governance, hybrid-search, CRAG, retrieval tracking | C2–C9 | ✅ C2–C5, C8, C9 done; C6, C7 dropped (#32) |
 | J3: Distributed Agent Capabilities | 2 | Reframed in #32 — C14, C17 shipped in C4; C15, C16 dropped; C10–C13, C18 moved to J5 | C10–C18 | ↪️ no chapters left |
-| J4: Community Pipeline | 3 | NLP templating, agent simulation, CBR memory, MCP playbook guide (epic #35) | C31, C32, C19, C33 (C20 dropped; C21, C22 parked) | 🚧 C32 done |
+| J4: Community Pipeline | 3 | NLP templating, agent simulation, CBR memory, MCP playbook guide (epic #35) | C31, C32, C19, C33 (C20 dropped; C21, C22 parked) | 🚧 C32, C19 done |
 | J5: Platform Orchestration | 4 | Engine case lifecycle + execution kernel + DAG + ReAct, agency patterns + protocols + prompt optimisation, full integration guide; eidos, qhorus and peer trust as reference-architecture topics | C23–C30, C10–C13, C18 | 🔲 |
 
 Status legend: ✅ done · 🔲 planned · ❌ dropped · ↪️ delivered elsewhere or moved · ⏸ parked (not in the current pipeline).
@@ -408,7 +408,7 @@ flowchart LR
 | 16 | Neocortex NLI Hallucination Detection | J3 | 2 | L1, L2, L3 | ❌ dropped (#36) |
 | 17 | Blocks Attestation + Oversight | J2 | 1 | L1, L2, L3 | ↪️ shipped in C4 (#32) |
 | 18 | Ledger Peer Trust + EigenTrust | J5 | 4 | L5 | ↪️ Phase 4 topic (#32) |
-| 19 | CBR Memory | J4 | 3 | L1, L2, L3 | 🔲 #39 |
+| 19 | CBR Memory | J4 | 3 | L1, L2, L3 | ✅ #39 |
 | 20 | SPLADE Embedding | J4 | 3 | L1, L2, L3 | ❌ dropped (#38) |
 | 21 | Corpus Ingestion | J4 | 3 | L1, L2, L3 | ⏸ parked |
 | 22 | Temporal/Version Scoring | J4 | 3 | L1, L2, L3 | ⏸ parked |
@@ -720,13 +720,13 @@ Other agents (or humans) rate an LC4j agent's outputs as SOUND/FLAGGED/ENDORSED/
 
 #### C19 — CBR Memory (Phase 3)
 
-**Journey:** J4 | **Sequence:** 19 of 33 | **Status:** 🔲 (#39)
-**Justification:** Different category — case-based reasoning, not chat persistence.
-
+**Journey:** J4 | **Sequence:** 19 of 33 | **Status:** ✅ (#39)
 **Justification:** Different category — case-based reasoning, not chat persistence.
 
 **What this delivers**
-Learn from past cases — similarity-weighted retrieval, outcome feedback loop, plan adaptation, retention policies, trust-weighted retention — bridged from neocortex's `memory-cbr-*` modules, which run standalone. Not a competing `ChatMemoryStore`; a fundamentally different memory paradigm. Where it plugs into LangChain4j (retriever, tool or memory SPI) is the first design question — no LC4j SPI fits CBR directly.
+Agents that learn from past cases. `CaseMemoryContentRetriever` turns a query into a neocortex CBR query (features from a developer-declared `CaseFeatureExtractor`, as engine's `CbrConfig` does; question text added in `HYBRID` for embedding stores) and returns similar cases as content ("problem → solution → outcome"); `CaseMemory` retains cases and records outcomes, moving each case's confidence. The retriever is offered as a bean, never inserted into the application's RAG. Store comes from the application (neocortex in-memory, JPA, Spring JPA, Qdrant). Design: `docs/superpowers/specs/2026-12-02-cbr-memory-design.md`.
+
+**Key classes:** `CaseMemory`, `CaseMemoryContentRetriever`, `CaseFeatureExtractor`, `CaseFormatter`, `CaseMemoryConfig`; Quarkus `CaseMemoryBeans` (`@Identifier("caseMemory")`); Spring `CaseMemoryAutoConfiguration` (`caseMemoryRetriever`; tracking-spring skips it).
 
 **Issues**
 - #39 — CBR memory (core + quarkus + spring)
