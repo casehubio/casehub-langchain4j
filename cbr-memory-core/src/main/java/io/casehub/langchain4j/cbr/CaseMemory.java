@@ -127,11 +127,15 @@ public class CaseMemory {
     public void recordOutcome(String caseId, double successRate, String detail) {
         String tenant = tenant().orElseThrow(() -> new IllegalStateException(
                 "No tenancy ID for the current principal — the outcome is not recorded"));
-        Instant observedAt = lastOutcome.compute(caseId, (id, last) -> {
+        // Serialised per case: the store drops an outcome not newer than the last one it applied, so the
+        // instant is chosen and the outcome stored in one step (sequential calls in this JVM; outcomes
+        // recorded at the same instant on other nodes can still be dropped by the store).
+        lastOutcome.compute(caseId, (id, last) -> {
             Instant now = clock.instant();
-            return last != null && !now.isAfter(last) ? last.plusNanos(1) : now;
+            Instant observedAt = last != null && !now.isAfter(last) ? last.plusNanos(1) : now;
+            store.recordOutcome(caseId, CbrOutcome.of(successRate, detail, observedAt), tenant);
+            return observedAt;
         });
-        store.recordOutcome(caseId, CbrOutcome.of(successRate, detail, observedAt), tenant);
     }
 
     private static PastCase pastCase(CbrMatch<CbrFeatureRecord> match) {

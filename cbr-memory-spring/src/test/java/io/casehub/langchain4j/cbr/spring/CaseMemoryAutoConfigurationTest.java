@@ -98,4 +98,27 @@ class CaseMemoryAutoConfigurationTest {
                     assertThat(tracker.records).isEmpty();
                 });
     }
+
+    static class AppConsumer {
+        final ContentRetriever retriever;
+
+        AppConsumer(ContentRetriever retriever) {
+            this.retriever = retriever;
+        }
+    }
+
+    @Test
+    void appRetriever_staysTheUnqualifiedCandidate() {
+        ContentRetriever app = query -> java.util.List.of();
+        runner.withBean(CbrRecordStore.class, InMemoryCbrRecordStore::new)
+                .withBean(CaseFeatureExtractor.class, () -> CATEGORY)
+                .withBean("appRetriever", ContentRetriever.class, () -> app)
+                .withBean(AppConsumer.class)
+                .withPropertyValues("casehub.langchain4j.cbr.case-type=support")
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(context.getBean(AppConsumer.class).retriever).isSameAs(app);
+                    assertThat(context).hasBean(CaseMemoryAutoConfiguration.RETRIEVER_BEAN_NAME);
+                });
+    }
 }

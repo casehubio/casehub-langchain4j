@@ -557,7 +557,8 @@ matches exactly). Semantic similarity of the question text needs a store that em
 
 **Add the retriever to your RAG.** It is never wired in for you — past cases in every prompt change
 model behaviour. Quarkus: `@Identifier("caseMemory") ContentRetriever`; Spring Boot: the
-`caseMemoryRetriever` bean. Alongside your document retriever:
+`caseMemoryRetriever` bean (not a default autowire candidate — inject it with
+`@Qualifier("caseMemoryRetriever")`). Alongside your document retriever:
 
 ```java
 RetrievalAugmentor augmentor = DefaultRetrievalAugmentor.builder()
@@ -586,7 +587,9 @@ caseMemory.recordOutcome(caseId, 1.0, "the customer paid on retry");            
 ```
 
 `recordOutcome` moves the case's confidence toward the success rate; neocortex also replaces the
-case's outcome text with `SUCCESS`, `PARTIAL` or `FAILURE`. The case id is in each retrieved
+case's outcome text with `SUCCESS`, `PARTIAL` or `FAILURE`. Outcomes for one case are applied in order
+within an application instance; stores ignore an outcome not newer than the last one, so outcomes
+recorded at the same instant on different nodes can lose one. The case id is in each retrieved
 content's `cbr_case_id`, so feedback on an answer can go to the cases it used.
 
 **Tenancy and other modules.** Cases are stored and retrieved per tenant (`CurrentPrincipal`, else
