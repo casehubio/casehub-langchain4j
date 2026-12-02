@@ -43,6 +43,7 @@
         <module>simulation</module>
         <module>simulation-spring</module>
         <module>cbr-memory-core</module>
+        <module>cbr-memory</module>
         <module>bom</module>
         <module>examples</module>
     </modules>
