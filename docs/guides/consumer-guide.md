@@ -520,6 +520,91 @@ test contexts, parallel forks) never lose records — add it to `.gitignore`.
 **Artifacts:** `casehub-langchain4j-simulation` (Quarkus), `casehub-langchain4j-simulation-spring`
 (Spring Boot), `casehub-langchain4j-simulation-core` (plain Java)
 
+### cbr-memory — case-based reasoning: agents that learn from past cases
+
+**What it does:** gives your AI services experience. Retain how problems were solved and how that
+turned out; for a new question, retrieve the most similar past cases and show them to the model;
+record how each case turned out so its confidence follows reality. Built on neocortex's CBR
+(`CbrRecordStore`), the memory CaseHub's engine uses for case routing. It is not chat memory: chat
+memory remembers what was said, case memory remembers what worked.
+
+**You bring the store and the features.**
+
+- A neocortex `CbrRecordStore` bean: `casehub-neocortex-memory-cbr-inmem` (tests, dev),
+  `-memory-cbr-jpa` / `-memory-cbr-spring-jpa` (PostgreSQL), `-memory-qdrant` (vectors), or your own.
+- A `CaseFeatureExtractor` bean: the features a query is compared on, as CaseHub engine declares them.
+  It sees the query text and LangChain4j metadata, so structured values your AI service passes as
+  `InvocationParameters` can become features. No features → no retrieval.
+
+```java
+@Produces
+CaseFeatureExtractor supportFeatures() {
+    return query -> {
+        InvocationParameters params = query.metadata().invocationParameters();
+        return Map.of(
+                "category", new FeatureValue.StringVal(params.get("category")),
+                "amount", new FeatureValue.NumberVal(params.<Double>get("amount")));
+    };
+}
+```
+
+Optionally declare a `CbrRecordSchema` bean (typed fields, ranges, similarity specs); otherwise an
+empty schema is registered for the case type.
+
+**Similarity.** In-memory, JPA and Spring JPA stores compare declared features only (a text feature
+matches exactly). Semantic similarity of the question text needs a store that embeds it (Qdrant) and
+`casehub.langchain4j.cbr.retrieval-mode=HYBRID`; `vector-weight` balances text against features.
+
+**Add the retriever to your RAG.** It is never wired in for you — past cases in every prompt change
+model behaviour. Quarkus: `@Identifier("caseMemory") ContentRetriever`; Spring Boot: the
+`caseMemoryRetriever` bean. Alongside your document retriever:
+
+```java
+RetrievalAugmentor augmentor = DefaultRetrievalAugmentor.builder()
+        .queryRouter(new DefaultQueryRouter(documentRetriever, caseMemoryRetriever))
+        .build();
+```
+
+Each case reaches the model as
+
+```text
+Similar past case (similarity 0.87):
+Problem: Card payment declined at checkout
+Solution: retry the payment with 3-D Secure
+Outcome: resolved
+```
+
+(a custom `CaseFormatter` changes the text). Segment metadata: `cbr_case_id`, `cbr_score`,
+`casehub_tenant_id`; there is no `source_document_id` — cases are not documents.
+
+**Retain and learn.** Inject `CaseMemory`:
+
+```java
+String caseId = caseMemory.retain(problem, solution, "resolved", 0.7, features);         // returns the case id
+caseMemory.retain(problem, solution, "resolved", 0.7, features, userId);                 // erasable per user
+caseMemory.recordOutcome(caseId, 1.0, "the customer paid on retry");                     // success rate in [0, 1]
+```
+
+`recordOutcome` moves the case's confidence toward the success rate; neocortex also replaces the
+case's outcome text with `SUCCESS`, `PARTIAL` or `FAILURE`. The case id is in each retrieved
+content's `cbr_case_id`, so feedback on an answer can go to the cases it used.
+
+**Tenancy and other modules.** Cases are stored and retrieved per tenant (`CurrentPrincipal`, else
+`default`; a principal without a tenancy ID neither retrieves nor retains). In Spring Boot, tenancy
+and CRAG wrap the case retriever like any other (the tenant metadata keeps tenancy from dropping
+cases); tracking skips it. In Quarkus the qualified retriever is not wrapped by those modules.
+
+**Without a store** nothing changes for your app: in Spring Boot no beans are created; in Quarkus the
+beans exist but fail when used, naming the missing `CbrRecordStore` (neocortex's no-op store does not
+count).
+
+**Known limits:** one case type and domain per configuration (build more `CaseMemory` instances by
+hand for more); semantic text similarity only with an embedding store; plan adaptation, ensembles and
+retention jobs are used through `CbrRecordStore` directly.
+
+**Artifacts:** `casehub-langchain4j-cbr-memory` (Quarkus), `casehub-langchain4j-cbr-memory-spring`
+(Spring Boot), `casehub-langchain4j-cbr-memory-core` (plain Java)
+
 ## Configuration Reference
 
 | Property | Default | Description |
@@ -536,6 +621,12 @@ test contexts, parallel forks) never lose records — add it to `.gitignore`.
 | `casehub.langchain4j.simulation.config` | — (required in replay) | Platform `simulation.yaml`: `classpath:`, `file:` or a path |
 | `casehub.langchain4j.simulation.capture-file` | — (required in capture) | Corpus file capture writes: `file:` or a path |
 | `casehub.langchain4j.simulation.key` | `conversation` | `conversation` or `last-user-message` |
+| `casehub.langchain4j.cbr.case-type` | — (required with a store) | Case type cases are stored and retrieved under |
+| `casehub.langchain4j.cbr.domain` | `solution` | neocortex memory domain |
+| `casehub.langchain4j.cbr.top-k` | `3` | Most cases one retrieval returns |
+| `casehub.langchain4j.cbr.min-similarity` | `0.0` | Cases scoring below are left out |
+| `casehub.langchain4j.cbr.retrieval-mode` | `FEATURE_ONLY` | `HYBRID` adds question-text similarity (stores that embed it) |
+| `casehub.langchain4j.cbr.vector-weight` | `0.5` | Weight of text similarity in `HYBRID` |
 
 audit and tenancy have no configuration.
 
@@ -592,6 +683,7 @@ Runnable, offline examples live in the `examples` module, each with a test:
 - `QueryRewritingExample` — multi-query and HyDE augmentors that record each question once and
   merge passages several queries found ([recipe](query-rewriting.md)).
 - `SimulationExample` — capture a model's answer into a corpus file, then replay it offline.
+- `CaseMemoryExample` — retain two support cases, retrieve the closer one, record an outcome.
 
 ```bash
 mvn test -pl examples -am
