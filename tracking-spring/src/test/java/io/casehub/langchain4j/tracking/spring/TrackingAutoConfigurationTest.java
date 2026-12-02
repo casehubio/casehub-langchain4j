@@ -170,6 +170,14 @@ class TrackingAutoConfigurationTest {
     }
 
     @Test
+    void caseMemoryRetriever_notWrapped() {
+        ContentRetriever caseMemory = query -> List.of();
+        runner.withUserConfiguration(TrackerConfig.class)
+                .withBean("caseMemoryRetriever", ContentRetriever.class, () -> caseMemory)
+                .run(context -> assertThat(context.getBean("caseMemoryRetriever")).isSameAs(caseMemory));
+    }
+
+    @Test
     void withCragAndTenancy_nestsTrackingOutside() {
         runner.withConfiguration(AutoConfigurations.of(TenancyAutoConfiguration.class, CragAutoConfiguration.class))
                 .withUserConfiguration(AppConfig.class, TrackerConfig.class, EvaluatorConfig.class)
