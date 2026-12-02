@@ -42,6 +42,7 @@
         <module>simulation-core</module>
         <module>simulation</module>
         <module>simulation-spring</module>
+        <module>cbr-memory-core</module>
         <module>bom</module>
         <module>examples</module>
     </modules>
@@ -90,6 +91,16 @@
             </dependency>
             <dependency>
                 <groupId>io.casehub</groupId>
+                <artifactId>casehub-neocortex-memory-api</artifactId>
+                <version>${version.io.casehub}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.casehub</groupId>
+                <artifactId>casehub-neocortex-memory-cbr-inmem</artifactId>
+                <version>${version.io.casehub}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.casehub</groupId>
                 <artifactId>casehub-platform-simulation-api</artifactId>
                 <version>${version.io.casehub}</version>
             </dependency>
@@ -105,6 +116,21 @@
             </dependency>
 
             <!-- This project's own modules -->
+            <dependency>
+                <groupId>io.casehub.langchain4j</groupId>
+                <artifactId>casehub-langchain4j-cbr-memory-core</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.casehub.langchain4j</groupId>
+                <artifactId>casehub-langchain4j-cbr-memory</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.casehub.langchain4j</groupId>
+                <artifactId>casehub-langchain4j-cbr-memory-spring</artifactId>
+                <version>${project.version}</version>
+            </dependency>
             <dependency>
                 <groupId>io.casehub.langchain4j</groupId>
                 <artifactId>casehub-langchain4j-simulation-core</artifactId>
