@@ -58,7 +58,8 @@ public class CaseMemoryAutoConfiguration {
         }, Clock.systemUTC());
     }
 
-    @Bean(RETRIEVER_BEAN_NAME)
+    /** Not a default autowire candidate: inject it by name, it never displaces the application's retriever. */
+    @Bean(name = RETRIEVER_BEAN_NAME, defaultCandidate = false)
     @ConditionalOnBean(CaseFeatureExtractor.class)
     ContentRetriever caseMemoryRetriever(CaseMemory memory, CaseFeatureExtractor extractor) {
         return new CaseMemoryContentRetriever(memory, extractor);

@@ -116,4 +116,43 @@ class CaseMemoryTest {
         assertThatThrownBy(() -> new CaseMemoryConfig("solution", "support", 0, 0.0, Map.of(), RetrievalMode.FEATURE_ONLY, 0.5))
                 .isInstanceOf(IllegalArgumentException.class);
     }
+
+    @Test
+    void concurrentOutcomes_sameCase_bothApplied() throws Exception {
+        java.util.concurrent.CountDownLatch secondDone = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.atomic.AtomicInteger calls = new java.util.concurrent.atomic.AtomicInteger();
+        InMemoryCbrRecordStore inner = new InMemoryCbrRecordStore();
+        // The first outcome reaches the store only after the second has (or after 500 ms).
+        io.casehub.neocortex.memory.cbr.CbrRecordStore store = new io.casehub.neocortex.memory.cbr.DelegatingCbrRecordStore(inner) {
+            @Override
+            public void recordOutcome(String caseId, io.casehub.neocortex.memory.cbr.CbrOutcome outcome, String tenantId) {
+                if (calls.incrementAndGet() == 1) {
+                    try {
+                        secondDone.await(500, java.util.concurrent.TimeUnit.MILLISECONDS);
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                    }
+                    super.recordOutcome(caseId, outcome, tenantId);
+                } else {
+                    super.recordOutcome(caseId, outcome, tenantId);
+                    secondDone.countDown();
+                }
+            }
+        };
+        CaseMemory memory = CbrTestSupport.memory(store, "acme");
+        String id = memory.retain("card declined", "retry", null, 0.8, features("payments", 120));
+
+        Thread first = new Thread(() -> memory.recordOutcome(id, 0.0, "first"));
+        first.start();
+        while (calls.get() == 0) {
+            Thread.onSpinWait();
+        }
+        Thread second = new Thread(() -> memory.recordOutcome(id, 0.0, "second"));
+        second.start();
+        first.join();
+        second.join();
+
+        assertThat(memory.similar(null, features("payments", 120)).get(0).confidence())
+                .isCloseTo(0.8 * 0.8 * 0.8, org.assertj.core.data.Offset.offset(1e-9));
+    }
 }
