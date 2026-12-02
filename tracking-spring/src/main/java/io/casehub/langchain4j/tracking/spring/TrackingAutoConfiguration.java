@@ -51,6 +51,9 @@ public class TrackingAutoConfiguration {
     /** hybrid-search-spring's bean name; a string so hybrid-search is not a dependency. */
     static final String HYBRID_BEAN_NAME = "casehubHybridRetriever";
 
+    /** casehub-langchain4j-cbr's case-memory retriever: cases are not documents and are not recorded here. */
+    static final String CASE_MEMORY_BEAN_NAME = "caseMemoryRetriever";
+
     static final String DEFAULT_TENANT = "default";
 
     @Bean
@@ -83,7 +86,7 @@ public class TrackingAutoConfiguration {
                 return true;
             }
             for (String name : beanFactory.getBeanNamesForType(ContentRetriever.class, true, false)) {
-                if (!HYBRID_BEAN_NAME.equals(name)) {
+                if (!HYBRID_BEAN_NAME.equals(name) && !CASE_MEMORY_BEAN_NAME.equals(name)) {
                     return true;
                 }
             }
@@ -112,7 +115,8 @@ public class TrackingAutoConfiguration {
                                 retrieversTracked());
             }
             if (!(bean instanceof ContentRetriever retriever) || bean instanceof TrackingContentRetriever
-                    || bean instanceof RetrievalTracker || HYBRID_BEAN_NAME.equals(beanName)) {
+                    || bean instanceof RetrievalTracker || HYBRID_BEAN_NAME.equals(beanName)
+                    || CASE_MEMORY_BEAN_NAME.equals(beanName)) {
                 return bean;
             }
             RetrievalTracker current = tracker(beanName, "ContentRetriever");
