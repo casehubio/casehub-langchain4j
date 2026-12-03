@@ -19,6 +19,8 @@ import java.util.stream.Collectors;
  * - "I approve the transfer of ${amount} to account ${account}"
  * - "Set the priority to ${level}" (level: one of HIGH, LOW)
  * </pre>
+ *
+ * Optional variables are marked ({@code (note: optional)}) so the model does not invent a value.
  */
 public final class TemplateSchemas {
 
@@ -55,15 +57,26 @@ public final class TemplateSchemas {
                 continue;
             }
             text.append("\n- \"").append(schema.patterns().get(0)).append('"');
-            String enums = schema.variables().entrySet().stream()
-                    .filter(e -> e.getValue() instanceof VariableConstraint.EnumConstraint)
-                    .map(e -> e.getKey() + ": one of " + ((VariableConstraint.EnumConstraint) e.getValue()).values()
-                            .stream().sorted().collect(Collectors.joining(", ")))
+            String notes = schema.variables().entrySet().stream()
+                    .map(e -> note(e.getKey(), e.getValue()))
+                    .filter(note -> !note.isEmpty())
                     .collect(Collectors.joining("; "));
-            if (!enums.isEmpty()) {
-                text.append(" (").append(enums).append(')');
+            if (!notes.isEmpty()) {
+                text.append(" (").append(notes).append(')');
             }
         }
         return text.toString();
+    }
+
+    /** {@code "level: optional, one of HIGH, LOW"}; empty for a required free-text variable. */
+    private static String note(String name, VariableConstraint constraint) {
+        List<String> parts = new java.util.ArrayList<>();
+        if (!constraint.required()) {
+            parts.add("optional");
+        }
+        if (constraint instanceof VariableConstraint.EnumConstraint enumConstraint) {
+            parts.add("one of " + enumConstraint.values().stream().sorted().collect(Collectors.joining(", ")));
+        }
+        return parts.isEmpty() ? "" : name + ": " + String.join(", ", parts);
     }
 }
