@@ -1,0 +1,24 @@
+namespace: payments
+language: en
+templates:
+  approve-transfer:
+    patterns:
+      - "I approve the transfer of ${amount} to account ${account}"
+    variables:
+      amount:
+        type: string
+      account:
+        type: string
+  reject-transfer:
+    patterns:
+      - "I reject the transfer because ${reason}"
+    variables:
+      reason:
+        type: string
+  set-priority:
+    patterns:
+      - "Set the priority to ${level}"
+    variables:
+      level:
+        type: enum
+        values: [LOW, HIGH]
