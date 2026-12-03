@@ -126,6 +126,21 @@
             </dependency>
             <dependency>
                 <groupId>io.casehub.langchain4j</groupId>
+                <artifactId>casehub-langchain4j-template-core</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.casehub.langchain4j</groupId>
+                <artifactId>casehub-langchain4j-template</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.casehub.langchain4j</groupId>
+                <artifactId>casehub-langchain4j-template-spring</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.casehub.langchain4j</groupId>
                 <artifactId>casehub-langchain4j-cbr-memory-core</artifactId>
                 <version>${project.version}</version>
             </dependency>

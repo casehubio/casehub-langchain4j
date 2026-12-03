@@ -45,6 +45,7 @@
         <module>cbr-memory-core</module>
         <module>cbr-memory</module>
         <module>cbr-memory-spring</module>
+        <module>template-core</module>
         <module>bom</module>
         <module>examples</module>
     </modules>
@@ -117,7 +118,43 @@
                 <version>${version.io.casehub}</version>
             </dependency>
 
+            <dependency>
+                <groupId>io.casehub</groupId>
+                <artifactId>casehub-platform-template-registry-api</artifactId>
+                <version>${version.io.casehub}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.casehub</groupId>
+                <artifactId>casehub-platform-template-registry</artifactId>
+                <version>${version.io.casehub}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.casehub</groupId>
+                <artifactId>casehub-platform-template-registry-nlp-svo</artifactId>
+                <version>${version.io.casehub}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.casehub</groupId>
+                <artifactId>casehub-platform-template-registry-llm</artifactId>
+                <version>${version.io.casehub}</version>
+            </dependency>
+
             <!-- This project's own modules -->
+            <dependency>
+                <groupId>io.casehub.langchain4j</groupId>
+                <artifactId>casehub-langchain4j-template-core</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.casehub.langchain4j</groupId>
+                <artifactId>casehub-langchain4j-template</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.casehub.langchain4j</groupId>
+                <artifactId>casehub-langchain4j-template-spring</artifactId>
+                <version>${project.version}</version>
+            </dependency>
             <dependency>
                 <groupId>io.casehub.langchain4j</groupId>
                 <artifactId>casehub-langchain4j-cbr-memory-core</artifactId>
