@@ -29,7 +29,7 @@ public final class TemplateAnswers {
     public <T> T bind(String namespace, String text, Class<T> type) {
         TemplateBinder<T> binder = binder(type);
         binder.validateAgainst(extractor.registry(), namespace);
-        TemplateMatch match = extractor.extract(namespace, text);
+        TemplateMatch match = extractor.extract(namespace, text, binder.templates());
         if (!(match instanceof Matched matched)) {
             throw new TemplateExtractionException("Answer does not match a template of '" + namespace + "'", match, null);
         }

@@ -39,7 +39,7 @@ public class TemplateOutputGuardrail<T> implements OutputGuardrail {
     public OutputGuardrailResult validate(AiMessage responseFromLLM) {
         binder.validateAgainst(answers.extractor().registry(), namespace);
         String text = responseFromLLM.text() == null ? "" : responseFromLLM.text();
-        TemplateMatch match = answers.extractor().extract(namespace, text);
+        TemplateMatch match = answers.extractor().extract(namespace, text, binder.templates());
         if (match instanceof NearMiss nearMiss && binder.templates().contains(nearMiss.suggestedTemplate())) {
             return reprompt("Near miss of template '" + nearMiss.suggestedTemplate() + "'", nearMissPrompt(nearMiss));
         }

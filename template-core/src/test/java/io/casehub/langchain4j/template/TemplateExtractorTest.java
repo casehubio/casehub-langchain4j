@@ -6,6 +6,7 @@ import io.casehub.template.registry.TemplateMatch.Unmatched;
 import org.junit.jupiter.api.Test;
 
 import java.util.Map;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -44,6 +45,21 @@ class TemplateExtractorTest {
                 "Okay. I reject the transfer because Mr. Smith is unverified. Sorry.");
         assertThat(match).isInstanceOf(Matched.class);
         assertThat(((Matched) match).fields()).containsEntry("reason", "Mr. Smith is unverified");
+    }
+
+    @Test
+    void expectedTemplates_laterMappedSentenceWins() {
+        TemplateMatch match = extractor.extract("payments",
+                TemplateTestSupport.REJECT + ". " + TemplateTestSupport.APPROVE + ".",
+                Set.of("approve-transfer"));
+        assertApprove(match);
+    }
+
+    @Test
+    void expectedTemplates_noneMapped_returnsFirstMatch() {
+        TemplateMatch match = extractor.extract("payments", TemplateTestSupport.REJECT, Set.of("approve-transfer"));
+        assertThat(match).isInstanceOf(Matched.class);
+        assertThat(((Matched) match).templateName()).isEqualTo("reject-transfer");
     }
 
     @Test
