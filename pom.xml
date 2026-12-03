@@ -46,6 +46,7 @@
         <module>cbr-memory</module>
         <module>cbr-memory-spring</module>
         <module>template-core</module>
+        <module>template</module>
         <module>bom</module>
         <module>examples</module>
     </modules>
