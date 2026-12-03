@@ -2,16 +2,19 @@ package io.casehub.langchain4j.template.spring;
 
 import dev.langchain4j.model.chat.ChatModel;
 import io.casehub.langchain4j.template.AdaptiveOptions;
+import io.casehub.langchain4j.template.NlpComponents;
 import io.casehub.langchain4j.template.TemplateAnswers;
 import io.casehub.langchain4j.template.TemplateExtractor;
 import io.casehub.langchain4j.template.TemplateRegistries;
 import io.casehub.langchain4j.template.TemplateRenderer;
 import io.casehub.langchain4j.template.TemplateSchemas;
+import io.casehub.template.registry.MessageFormatResolver;
 import io.casehub.template.registry.TemplateNamespace;
 import io.casehub.template.registry.UnifiedTemplateRegistry;
 import io.casehub.template.registry.llm.LlmVariationSeeder;
 import org.jboss.logging.Logger;
 import org.springframework.beans.factory.ListableBeanFactory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -26,7 +29,8 @@ import java.util.Map;
 /**
  * NLP templates for Spring Boot: builds platform's template registry (or, with
  * {@code casehub.langchain4j.template.adaptive.enabled=true}, the adaptive one using a {@link ChatModel}
- * bean), loads {@code casehub.langchain4j.template.corpus-paths}, and exposes the extractor, answers,
+ * bean; a {@code MessageFormatResolver} bean, e.g. platform's mf2 one, renders {@code message-format}
+ * templates), loads {@code casehub.langchain4j.template.corpus-paths}, and exposes the extractor, answers,
  * renderer and schema text. Every bean backs off to an application bean of the same type. Nothing is
  * attached to AI services.
  */
@@ -49,7 +53,9 @@ public class TemplateAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    public UnifiedTemplateRegistry casehubTemplateRegistry(Environment environment, ListableBeanFactory beans) {
+    public UnifiedTemplateRegistry casehubTemplateRegistry(Environment environment, ListableBeanFactory beans,
+                                                           ObjectProvider<MessageFormatResolver> resolver) {
+        NlpComponents components = NlpComponents.defaults().withResolver(resolver.getIfUnique());
         double scoreThreshold = environment.getProperty(SCORE_THRESHOLD, Double.class, 0.5);
         boolean adaptive = environment.getProperty(ADAPTIVE_ENABLED, Boolean.class, false);
         ChatModel model = adaptive ? chatModel(environment, beans) : null;
@@ -58,8 +64,9 @@ public class TemplateAutoConfiguration {
                         environment.getProperty(CONFIDENCE_THRESHOLD, Double.class, AdaptiveOptions.DEFAULT_CONFIDENCE_THRESHOLD),
                         environment.getProperty(POSITIVE_TTL, Duration.class, AdaptiveOptions.DEFAULT_POSITIVE_TTL),
                         environment.getProperty(NEGATIVE_TTL, Duration.class, AdaptiveOptions.DEFAULT_NEGATIVE_TTL),
-                        environment.getProperty(MAX_ENTRIES, Integer.class, AdaptiveOptions.DEFAULT_MAX_ENTRIES)))
-                : TemplateRegistries.nlp(scoreThreshold);
+                        environment.getProperty(MAX_ENTRIES, Integer.class, AdaptiveOptions.DEFAULT_MAX_ENTRIES)),
+                        components)
+                : TemplateRegistries.nlp(scoreThreshold, components);
 
         String paths = environment.getProperty(CORPUS_PATHS, "");
         List<TemplateNamespace> namespaces = TemplateRegistries.readCorpus(Arrays.asList(paths.split(",")));

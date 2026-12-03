@@ -10,6 +10,8 @@ import io.casehub.langchain4j.template.TemplateExtractor;
 import io.casehub.langchain4j.template.TemplateRegistries;
 import io.casehub.langchain4j.template.TemplateRenderer;
 import io.casehub.langchain4j.template.TemplateSchemas;
+import io.casehub.template.registry.MessageFormatResolver;
+import io.casehub.template.registry.MessageFormatSchema;
 import io.casehub.template.registry.UnifiedTemplateRegistry;
 import io.casehub.template.registry.llm.AdaptiveTemplateRegistry;
 import org.junit.jupiter.api.Test;
@@ -18,6 +20,8 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -107,6 +111,44 @@ class TemplateAutoConfigurationTest {
             assertThat(context.getBean(UnifiedTemplateRegistry.class)).isNotInstanceOf(AdaptiveTemplateRegistry.class);
             assertThat(context.getBean(TemplateAnswers.class).tryBind("payments", NOVEL, Approve.class)).isEmpty();
         });
+    }
+
+    static final class PrefixingResolver implements MessageFormatResolver {
+        record Compiled(String pattern) implements CompiledMessage {}
+
+        @Override
+        public CompiledMessage compile(String pattern, String languageTag) {
+            return new Compiled(pattern);
+        }
+
+        @Override
+        public String format(CompiledMessage compiledMessage, Map<String, String> values) {
+            return "MF2 " + new TreeMap<>(values);
+        }
+
+        @Override
+        public MessageFormatSchema extractSchema(String pattern) {
+            return new MessageFormatSchema(pattern, null, null);
+        }
+    }
+
+    static final String WITH_NOTICES = "casehub.langchain4j.template.corpus-paths="
+            + "classpath:corpus/payments.corpus.yaml,classpath:corpus/notices.corpus.yaml";
+
+    @Test
+    void messageFormatResolverBean_used() {
+        runner.withPropertyValues(WITH_NOTICES).withBean(MessageFormatResolver.class, PrefixingResolver::new)
+                .run(context -> assertThat(context.getBean(TemplateRenderer.class)
+                        .render("notices", "hold", Map.of("days", 3))).isEqualTo("MF2 {days=3}"));
+    }
+
+    @Test
+    void messageFormatResolverBean_usedByAdaptive() {
+        runner.withPropertyValues(WITH_NOTICES, "casehub.langchain4j.template.adaptive.enabled=true")
+                .withBean(MessageFormatResolver.class, PrefixingResolver::new)
+                .withBean(ChatModel.class, CountingModel::new)
+                .run(context -> assertThat(context.getBean(TemplateRenderer.class)
+                        .render("notices", "hold", Map.of("days", 3))).isEqualTo("MF2 {days=3}"));
     }
 
     @Test

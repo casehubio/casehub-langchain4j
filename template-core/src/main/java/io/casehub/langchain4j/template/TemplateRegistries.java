@@ -2,9 +2,6 @@ package io.casehub.langchain4j.template;
 
 import io.casehub.template.registry.CollisionDetector;
 import io.casehub.template.registry.CorpusLoader;
-import io.casehub.template.registry.LanguageFamilyRegistry;
-import io.casehub.template.registry.MatchingStrategy;
-import io.casehub.template.registry.NlpTokenizerFactory;
 import io.casehub.template.registry.TemplateDefinition;
 import io.casehub.template.registry.TemplateNamespace;
 import io.casehub.template.registry.UnifiedTemplateRegistry;
@@ -12,10 +9,7 @@ import io.casehub.template.registry.VariationSeeder;
 import io.casehub.template.registry.llm.AdaptiveTemplateRegistry;
 import io.casehub.template.registry.llm.ClassificationCache;
 import io.casehub.template.registry.llm.LlmAdaptiveFallback;
-import io.casehub.template.registry.nlp.CompositeNlpTokenizerFactory;
 import io.casehub.template.registry.nlp.NlpTemplateRegistry;
-import io.casehub.template.registry.nlp.svo.OpenNlpTokenizerFactory;
-import io.casehub.template.registry.nlp.svo.SvoMatchingStrategy;
 import org.jboss.logging.Logger;
 
 import java.io.IOException;
@@ -42,13 +36,21 @@ public final class TemplateRegistries {
 
     static final String CLASSPATH_PREFIX = "classpath:";
     private static final Logger LOG = Logger.getLogger(TemplateRegistries.class);
+    /** platform's default similarity threshold; unused without an embedding model. */
+    private static final double NO_EMBEDDING_THRESHOLD = 0.5;
 
     private TemplateRegistries() {}
 
     /** platform's NLP registry (regex + lemma-based structural matching), English SVO strategy. */
     public static UnifiedTemplateRegistry nlp(double scoreThreshold) {
-        NlpParts parts = NlpParts.create();
-        return new NlpTemplateRegistry(parts.tokenizers(), parts.families(), parts.strategies(), scoreThreshold);
+        return nlp(scoreThreshold, NlpComponents.defaults());
+    }
+
+    /** platform's NLP registry built from the given components (e.g. with a message-format resolver). */
+    public static UnifiedTemplateRegistry nlp(double scoreThreshold, NlpComponents components) {
+        Objects.requireNonNull(components, "components");
+        return new NlpTemplateRegistry(components.tokenizers(), components.families(), components.strategies(),
+                scoreThreshold, components.resolver());
     }
 
     /**
@@ -56,11 +58,18 @@ public final class TemplateRegistries {
      * classifications are cached and learned as variations. Calls the model; opt-in only.
      */
     public static UnifiedTemplateRegistry adaptive(double scoreThreshold, AdaptiveOptions options) {
+        return adaptive(scoreThreshold, options, NlpComponents.defaults());
+    }
+
+    /** The adaptive registry built from the given components. */
+    public static UnifiedTemplateRegistry adaptive(double scoreThreshold, AdaptiveOptions options,
+                                                   NlpComponents components) {
         Objects.requireNonNull(options, "options");
-        NlpParts parts = NlpParts.create();
-        return new AdaptiveTemplateRegistry(parts.tokenizers(), parts.families(), parts.strategies(), scoreThreshold,
-                new LlmAdaptiveFallback(options.chatModel()), options.confidenceThreshold(),
-                new ClassificationCache(options.positiveTtl(), options.negativeTtl(), options.maxEntries()));
+        Objects.requireNonNull(components, "components");
+        return new AdaptiveTemplateRegistry(components.tokenizers(), components.families(), components.strategies(),
+                scoreThreshold, new LlmAdaptiveFallback(options.chatModel()), options.confidenceThreshold(),
+                new ClassificationCache(options.positiveTtl(), options.negativeTtl(), options.maxEntries()),
+                null, NO_EMBEDDING_THRESHOLD, components.resolver());
     }
 
     /**
@@ -146,20 +155,5 @@ public final class TemplateRegistries {
             return List.of(CorpusLoader.loadNamespace(path));
         }
         throw new IllegalStateException("Template corpus path not found: " + path);
-    }
-
-    /** Tokenizers, language families and strategies, wired as platform's TemplateRegistryBeans does. */
-    record NlpParts(NlpTokenizerFactory tokenizers, LanguageFamilyRegistry families,
-                    Map<String, MatchingStrategy> strategies) {
-
-        static NlpParts create() {
-            NlpTokenizerFactory tokenizers = new CompositeNlpTokenizerFactory(List.of(new OpenNlpTokenizerFactory()));
-            MatchingStrategy svo = new SvoMatchingStrategy();
-            LanguageFamilyRegistry families = new LanguageFamilyRegistry();
-            for (String language : tokenizers.supportedLanguages()) {
-                families.register(language, svo.familyId());
-            }
-            return new NlpParts(tokenizers, families, Map.of(svo.familyId(), svo));
-        }
     }
 }
