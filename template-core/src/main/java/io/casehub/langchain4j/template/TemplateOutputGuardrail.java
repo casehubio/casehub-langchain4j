@@ -40,10 +40,11 @@ public class TemplateOutputGuardrail<T> implements OutputGuardrail {
         binder.validateAgainst(answers.extractor().registry(), namespace);
         String text = responseFromLLM.text() == null ? "" : responseFromLLM.text();
         TemplateMatch match = answers.extractor().extract(namespace, text);
-        if (match instanceof NearMiss nearMiss) {
+        if (match instanceof NearMiss nearMiss && binder.templates().contains(nearMiss.suggestedTemplate())) {
             return reprompt("Near miss of template '" + nearMiss.suggestedTemplate() + "'", nearMissPrompt(nearMiss));
         }
         if (!(match instanceof Matched matched)) {
+            // also a near miss of a template T does not map: suggesting its form would only lead to NotMapped
             return reprompt("No template matched", unmatchedPrompt(schema()));
         }
         return switch (binder.bind(matched)) {

@@ -1,15 +1,20 @@
 package io.casehub.langchain4j.template;
 
+import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.guardrail.OutputGuardrailException;
+import dev.langchain4j.guardrail.OutputGuardrailResult;
 import dev.langchain4j.guardrail.config.OutputGuardrailsConfig;
 import dev.langchain4j.service.AiServices;
 import io.casehub.langchain4j.template.TestTypes.Approve;
 import io.casehub.langchain4j.template.TestTypes.Decision;
+import io.casehub.template.registry.TemplateMatch.NearMiss;
 import io.casehub.template.registry.UnifiedTemplateRegistry;
 import org.junit.jupiter.api.Test;
 
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Proxy;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -59,6 +64,32 @@ class TemplateOutputGuardrailTest {
         String reprompt = lastUserMessage(model, 1);
         assertThat(reprompt).contains("I approve the transfer of ${amount}");
         assertThat(reprompt.substring(reprompt.indexOf(TemplateSchemas.HEADER))).doesNotContain("I reject");
+    }
+
+    @Test
+    void nearMissOfUnmappedTemplate_repromptsWithMappedFormsOnly() {
+        String answer = "I sort of reject it";
+        UnifiedTemplateRegistry nearMissing = (UnifiedTemplateRegistry) Proxy.newProxyInstance(
+                getClass().getClassLoader(), new Class<?>[] {UnifiedTemplateRegistry.class}, (proxy, method, args) -> {
+                    if (method.getName().equals("match") && args != null && args.length == 2 && answer.equals(args[1])) {
+                        return new NearMiss("payments", answer, "reject-transfer", "I reject the transfer because ${reason}");
+                    }
+                    try {
+                        return method.invoke(registry, args);
+                    } catch (InvocationTargetException e) {
+                        throw e.getCause();
+                    }
+                });
+        TemplateOutputGuardrail<Approve> guardrail = new TemplateOutputGuardrail<>(
+                new TemplateAnswers(new TemplateExtractor(nearMissing)), new TemplateSchemas(nearMissing),
+                "payments", Approve.class);
+
+        OutputGuardrailResult result = guardrail.validate(AiMessage.from(answer));
+
+        assertThat(result.isReprompt()).isTrue();
+        assertThat(result.getReprompt()).hasValueSatisfying(text -> assertThat(text)
+                .contains("I approve the transfer of ${amount}")
+                .doesNotContain("I reject the transfer"));
     }
 
     @Test

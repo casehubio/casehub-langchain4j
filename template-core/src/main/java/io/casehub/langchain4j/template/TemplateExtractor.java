@@ -20,7 +20,15 @@ import java.util.regex.Pattern;
  */
 public final class TemplateExtractor {
 
-    private static final Pattern SENTENCE_BREAK = Pattern.compile("(?<=[.!?])\\s+|\\R+");
+    /**
+     * A sentence ends at {@code . ! ?} followed by whitespace and an upper-case letter or a quote, unless
+     * the word before is a common abbreviation; or at a line break. "account No. 12345" and
+     * "Mr. Smith" stay whole: a split inside a value would bind a truncated value without any error.
+     */
+    private static final Pattern SENTENCE_BREAK = Pattern.compile(
+            "(?<=[.!?])"
+            + "(?<!(?:^|[\\s(])(?i:mr|mrs|ms|dr|prof|st|jr|sr|no|nr|vs|etc|inc|ltd|co|corp|e\\.g|i\\.e)\\.)"
+            + "\\s+(?=[\\p{Lu}\"'\u201C])|\\R+");
     private static final Pattern TRAILING_PUNCTUATION = Pattern.compile("[.!?]+$");
 
     private final UnifiedTemplateRegistry registry;

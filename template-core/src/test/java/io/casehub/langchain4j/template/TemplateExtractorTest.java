@@ -31,6 +31,22 @@ class TemplateExtractorTest {
     }
 
     @Test
+    void abbreviationBeforeNumber_keepsWholeValue() {
+        TemplateMatch match = extractor.extract("payments",
+                "Sure! I approve the transfer of 5000 to account No. 12345. Thanks.");
+        assertThat(match).isInstanceOf(Matched.class);
+        assertThat(((Matched) match).fields()).containsEntry("account", "No. 12345");
+    }
+
+    @Test
+    void titleAbbreviation_keepsWholeValue() {
+        TemplateMatch match = extractor.extract("payments",
+                "Okay. I reject the transfer because Mr. Smith is unverified. Sorry.");
+        assertThat(match).isInstanceOf(Matched.class);
+        assertThat(((Matched) match).fields()).containsEntry("reason", "Mr. Smith is unverified");
+    }
+
+    @Test
     void multiline_matchesLine() {
         assertApprove(extractor.extract("payments", "Here is my decision:\n" + TemplateTestSupport.APPROVE));
     }
