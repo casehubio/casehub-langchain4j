@@ -111,6 +111,10 @@ public final class TemplateBinder<T> {
      * Checks the mapped records against the namespace's templates (once per namespace): each template
      * exists, every required variable has a component, every component has a variable, and no optional
      * variable maps to a primitive.
+     *
+     * <p>The result is cached per namespace for this binder's lifetime: namespaces are loaded at startup,
+     * and seeding variations adds patterns without changing variables. An application that re-registers
+     * a namespace with different variables at runtime should use a new {@link TemplateAnswers}.
      */
     public void validateAgainst(UnifiedTemplateRegistry registry, String namespace) {
         if (validatedNamespaces.contains(namespace)) {

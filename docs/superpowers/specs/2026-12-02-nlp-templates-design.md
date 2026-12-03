@@ -209,8 +209,12 @@ return type.
     `AdaptiveTemplateRegistry` with `LlmAdaptiveFallback(chatModel)`, `confidenceThreshold`,
     `ClassificationCache(positiveTtl, negativeTtl, maxEntries)`; `AdaptiveOptions` record carries
     `ChatModel chatModel`, `double confidenceThreshold`, `Duration positiveTtl`,
-    `Duration negativeTtl`, `int maxEntries`, `boolean seedVariations`.
-  - `void loadCorpus(UnifiedTemplateRegistry, List<String> paths)` — `classpath:` or filesystem
+    `Duration negativeTtl`, `int maxEntries` (seeding is the `adaptive.seed-variations` flag, not an
+    option). Both builders also take `NlpComponents` (tokenizers, language families, strategies,
+    optional `MessageFormatResolver` for `message-format` templates); the Quarkus adaptive registry is
+    built from the same CDI parts as platform's.
+  - `List<TemplateNamespace> readCorpus(List<String> paths)` + `register(registry, namespaces)`
+    (implemented split of the planned `loadCorpus`, so Quarkus can re-read namespaces for seeding) — `classpath:` or filesystem
     file/directory entries via `CorpusLoader`, `replaceOrRegister` each namespace; a missing
     classpath resource or path → startup failure *(my call; platform only warns, but a missing
     corpus here means every extraction fails)*.
@@ -298,7 +302,8 @@ was never loaded throws (unknown namespace, see `TemplateExtractor`).
 
 - English only out of the box (platform's SVO strategy and English OpenNLP models; French models are
   on the classpath via platform but not wired here).
-- One answer → one record: a response stating two decisions yields the first matched sentence.
+- One answer → one record: a response stating two decisions yields the first sentence matching one
+  of the expected templates.
 - Extracted values are strings typed by the record; no unit scaling (`5k` is a binding failure that
   reprompts).
 - The adaptive tier calls the model for every phrasing the first two tiers miss (cached afterwards);

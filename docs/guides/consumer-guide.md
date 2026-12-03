@@ -703,8 +703,20 @@ module calls a model.
 A configured corpus path that does not exist fails startup; no corpus at all starts with a WARN, and
 extracting against a namespace that was never loaded throws.
 
+**Message formats.** Templates with `message-format` (ICU MessageFormat 2) need platform's
+`casehub-platform-template-registry-mf2`: in Quarkus its resolver bean is picked up by platform's and
+the adaptive registry alike; in Spring declare a `MessageFormatResolver` bean
+(`new IcuMessageFormatResolver()`); in plain Java pass it with
+`NlpComponents.defaults().withResolver(..)`. Without a resolver such a corpus is rejected at load.
+
+**A default this module sets:** `template-core` ships
+`casehub.template.language-families=en=svo` (as a MicroProfile Config default, overridden by your own
+value). platform's registry fails Quarkus startup without the key (casehubio/platform#1043); with a
+single matching strategy the value is ignored. If you add a second strategy family, set the key
+yourself — otherwise every language maps to SVO instead of platform reporting the missing mapping.
+
 **Known limits:** English out of the box (platform's SVO strategy); one answer yields one record (the
-first matching sentence); values are strings typed by your record; the adaptive tier costs model
+first sentence matching one of the expected templates); values are strings typed by your record; the adaptive tier costs model
 calls; `QueryTransformer` integration is not provided yet; platform's template registry is still
 being hardened (platform#981).
 
