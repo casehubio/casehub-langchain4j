@@ -39,6 +39,14 @@
         </dependency>
         <dependency>
             <groupId>io.casehub.langchain4j</groupId>
+            <artifactId>casehub-langchain4j-template-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>dev.langchain4j</groupId>
+            <artifactId>langchain4j</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.casehub.langchain4j</groupId>
             <artifactId>casehub-langchain4j-cbr-memory-core</artifactId>
         </dependency>
         <dependency>
