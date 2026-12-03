@@ -176,7 +176,7 @@ C4Container
   }
 
   Container_Boundary(p3, "Phase 3: Community Pipeline (planned, #35)") {
-    Container(template, "template-core", "Java 21", "PromptTemplateFactory + extraction OutputGuardrail — platform template registry")
+    Container(template, "template-core", "Java 21", "TemplateRenderer + extraction OutputGuardrail — platform template registry")
     Container(simulation, "simulation-core", "Java 21", "SimulatedChatModel — platform simulation runtime")
     Container(cbr, "cbr-memory-core", "Java 21", "Case-based reasoning memory — neocortex CBR")
   }
@@ -341,7 +341,7 @@ Any module beyond Phase 1 requires documented justification in its README:
 | J1: Foundation | — | Scaffold, CI, BOM, workspace, docs | C1 | ✅ |
 | J2: Enterprise Concerns | 1 | Audit, tenancy, governance, hybrid-search, CRAG, retrieval tracking | C2–C9 | ✅ C2–C5, C8, C9 done; C6, C7 dropped (#32) |
 | J3: Distributed Agent Capabilities | 2 | Reframed in #32 — C14, C17 shipped in C4; C15, C16 dropped; C10–C13, C18 moved to J5 | C10–C18 | ↪️ no chapters left |
-| J4: Community Pipeline | 3 | NLP templating, agent simulation, CBR memory, MCP playbook guide (epic #35) | C31, C32, C19, C33 (C20 dropped; C21, C22 parked) | 🚧 C32, C19 done |
+| J4: Community Pipeline | 3 | NLP templating, agent simulation, CBR memory, MCP playbook guide (epic #35) | C31, C32, C19, C33 (C20 dropped; C21, C22 parked) | 🚧 C31, C32, C19 done |
 | J5: Platform Orchestration | 4 | Engine case lifecycle + execution kernel + DAG + ReAct, agency patterns + protocols + prompt optimisation, full integration guide; eidos, qhorus and peer trust as reference-architecture topics | C23–C30, C10–C13, C18 | 🔲 |
 
 Status legend: ✅ done · 🔲 planned · ❌ dropped · ↪️ delivered elsewhere or moved · ⏸ parked (not in the current pipeline).
@@ -420,7 +420,7 @@ flowchart LR
 | 28 | Blocks Multi-Agent Protocols | J5 | 4 | L5 | 🔲 |
 | 29 | Blocks Prompt Optimisation | J5 | 4 | L5 | 🔲 |
 | 30 | Full Platform Integration Guide | J5 | 4 | L5 | 🔲 |
-| 31 | NLP Template Rendering + Extraction | J4 | 3 | L1, L2, L3 | 🔲 #37 |
+| 31 | NLP Template Rendering + Extraction | J4 | 3 | L1, L2, L3 | ✅ #37 |
 | 32 | Agent Simulation | J4 | 3 | L1, L2, L3 | ✅ #41 |
 | 33 | MCP Playbook Integration Guide | J4 | 3 | L5 | 🔲 #40 |
 
@@ -857,13 +857,15 @@ How all pieces compose. The AML tutorial exercises all 5 LC4j agentic patterns w
 
 #### C31 — NLP Template Rendering + Extraction (Phase 3)
 
-**Journey:** J4 | **Sequence:** 31 of 33 | **Status:** 🔲 (#37)
+**Journey:** J4 | **Sequence:** 31 of 33 | **Status:** ✅ (#37)
 **Justification:** Different category — structured data from prose without JSON mode or constrained decoding.
 
 **What this delivers**
-Agents write natural language; templates render structured data into prose for the prompt and extract structured fields back from the answer. Bridges platform's template registry: rendering through LangChain4j's `PromptTemplateFactory` SPI (classpath, replaces Mustache), extraction through an `OutputGuardrail` (regex → lemma-based NLP → adaptive LLM fallback; `reprompt()` with the sentence schema when extraction fails), sentence schemas published to the prompt through a `ContentInjector`.
+Agents answer in natural language; the application still gets a typed record. Over platform's template registry: `TemplateExtractor` matches an answer (whole text, then sentence by sentence) through regex and lemma-based NLP, optionally an adaptive LLM tier (opt-in, cached, learns variations); `TemplateAnswers` binds a match to a `@Template` record or a sealed interface of them; `TemplateOutputGuardrail` on a `String`-returning AI service method reprompts with the expected forms until the answer binds. Rendering is an explicit `TemplateRenderer` and the expected forms are text from `TemplateSchemas` for the system message. Not a `PromptTemplateFactory` SPI (JVM-wide static, invisible to CDI/Spring, unused by quarkus-langchain4j) nor a `ContentInjector` (RAG-only); not a record return type (LC4j switches to JSON mode) — reasons on #37. `QueryTransformer` waits for a scenario. Design: `docs/superpowers/specs/2026-12-02-nlp-templates-design.md`.
 
-**Depends on:** platform template registry — platform#943, #959, #971, #981 (open).
+**Key classes:** `TemplateExtractor`, `TemplateAnswers`, `TemplateBinder`, `@Template`, `TemplateOutputGuardrail`, `TemplateRenderer`, `TemplateSchemas`, `TemplateRegistries`, `AdaptiveOptions`; Quarkus `TemplateBeans` (over platform's registry bean), `AdaptiveTemplateBeans`, `CorpusStartupCheck`; Spring `TemplateAutoConfiguration`.
+
+**Depends on:** platform `template-registry-api`, `template-registry`, `template-registry-nlp-svo`, `template-registry-llm`; platform#981 (production readiness) still open.
 
 **Issues**
 - #37 — template rendering + extraction (core + quarkus + spring)

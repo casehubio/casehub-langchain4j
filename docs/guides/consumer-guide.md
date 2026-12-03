@@ -608,6 +608,108 @@ retention jobs are used through `CbrRecordStore` directly.
 **Artifacts:** `casehub-langchain4j-cbr-memory` (Quarkus), `casehub-langchain4j-cbr-memory-spring`
 (Spring Boot), `casehub-langchain4j-cbr-memory-core` (plain Java)
 
+### template — natural-language answers, typed results
+
+**What it does:** your AI services answer in natural language that people and other agents can read,
+and your code still gets a typed record. You describe each answer form as a template —
+`I approve the transfer of ${amount} to account ${account}` — in a corpus file. The module matches the
+model's answer against the templates (tolerating a polite wrapper around the sentence, inflection and,
+optionally, new phrasings), turns the fields into a record, and reprompts the model with the expected
+forms when its answer fits none of them. The same templates render values into sentences. Built on
+platform's template registry. It is an alternative to JSON mode, not a wrapper around it.
+
+**Templates.** A corpus file in platform's format:
+
+```yaml
+namespace: payments
+language: en
+templates:
+  approve-transfer:
+    patterns: ["I approve the transfer of ${amount} to account ${account}"]
+    variables: {amount: {type: string}, account: {type: string}}
+  reject-transfer:
+    patterns: ["I reject the transfer because ${reason}"]
+    variables: {reason: {type: string}}
+```
+
+Variables are `string` or `enum` (`{type: enum, values: [LOW, HIGH]}`), required unless
+`required: false`.
+
+**Typed results.** One `@Template` record per template; record component names are the variable
+names. Several possible answers are a sealed interface:
+
+```java
+sealed interface Decision permits Approve, Reject {}
+@Template("approve-transfer") record Approve(BigDecimal amount, String account) implements Decision {}
+@Template("reject-transfer")  record Reject(String reason) implements Decision {}
+```
+
+Components may be `String`, an enum (matched by name, any case), `int`, `long`, `double`, `boolean`
+(also `yes`/`no`), their boxed forms, `BigDecimal` or `BigInteger`. Numbers accept currency symbols
+and thousands separators (`£5,000`) but no scaling (`5k` is rejected, never guessed). A record that
+does not fit its template fails on first use with `IllegalStateException`.
+
+**The AI service returns `String`.** Attach the guardrail and bind the answer:
+
+```java
+interface Approver {
+    @SystemMessage("You review payment transfers. {{forms}}")
+    String review(@V("forms") String forms, @UserMessage String request);
+}
+
+Approver approver = AiServices.builder(Approver.class)
+        .chatModel(model)
+        .outputGuardrails(new TemplateOutputGuardrail<>(answers, schemas, "payments", Decision.class))
+        .build();
+
+String answer = approver.review(schemas.describe("payments"), request);
+Decision decision = answers.bind("payments", answer, Decision.class);   // succeeds after the guardrail
+```
+
+Do not declare the record as the method's return type: LangChain4j then adds JSON format
+instructions to the prompt (or switches the model to a JSON schema), and rejects a sealed interface
+outright. `schemas.describe("payments")` is the paragraph listing the expected sentences
+("Answer with exactly one of these sentences, filling in the placeholders: …"); the guardrail sends
+the same list when it reprompts, and the field and value when a value does not convert. When
+LangChain4j's retry budget is used up the call fails with `OutputGuardrailException`.
+`answers.tryBind(..)` and `TemplateExtractor` work on any text, without a guardrail.
+
+**Rendering:** `renderer.render("payments", new Reject("the limit is exceeded"))` or
+`renderer.render("payments", "approve-transfer", Map.of("amount", amount, "account", account))` — the
+sentence goes into your prompt as an ordinary variable. Nothing replaces LangChain4j's prompt
+templating.
+
+**Adaptive tier (opt-in).** With `casehub.langchain4j.template.adaptive.enabled=true` a phrasing the
+first two tiers miss is classified by a `ChatModel` (one call per new phrasing; accepted
+classifications are cached and learned). `adaptive.seed-variations=true` also asks the model for
+paraphrases of every pattern once at startup (one call per pattern). Without the flag nothing in this
+module calls a model.
+
+**Wiring.**
+
+- **Quarkus:** platform's template registry bean is used as is; set `casehub.template.corpus-paths`
+  (comma-separated, `classpath:` or file/directory). Inject `TemplateAnswers`, `TemplateSchemas`,
+  `TemplateRenderer`, `TemplateExtractor`. The adaptive tier (build-time flag) replaces the registry
+  and uses the default `ChatModel` bean. With quarkus-langchain4j, make your guardrail a subclass
+  that is a CDI bean injecting `TemplateAnswers` and `TemplateSchemas` and name it in
+  `@OutputGuardrails` (not covered by this repository's tests).
+- **Spring Boot:** set `casehub.langchain4j.template.corpus-paths`; the same beans are created, each
+  replaceable by your own. The adaptive tier uses the `ChatModel` bean named by `adaptive.chat-model`
+  (or the only one). platform's Quarkus annotations come along on the classpath and stay inert.
+- **Plain Java:** `TemplateRegistries.nlp(0.5)`, `readCorpus(..)`, `register(..)`, then the classes
+  above.
+
+A configured corpus path that does not exist fails startup; no corpus at all starts with a WARN, and
+extracting against a namespace that was never loaded throws.
+
+**Known limits:** English out of the box (platform's SVO strategy); one answer yields one record (the
+first matching sentence); values are strings typed by your record; the adaptive tier costs model
+calls; `QueryTransformer` integration is not provided yet; platform's template registry is still
+being hardened (platform#981).
+
+**Artifacts:** `casehub-langchain4j-template` (Quarkus), `casehub-langchain4j-template-spring`
+(Spring Boot), `casehub-langchain4j-template-core` (plain Java)
+
 ## Configuration Reference
 
 | Property | Default | Description |
@@ -630,6 +732,15 @@ retention jobs are used through `CbrRecordStore` directly.
 | `casehub.langchain4j.cbr.min-similarity` | `0.0` | Cases scoring below are left out |
 | `casehub.langchain4j.cbr.retrieval-mode` | `FEATURE_ONLY` | `HYBRID` adds question-text similarity (stores that embed it) |
 | `casehub.langchain4j.cbr.vector-weight` | `0.5` | Weight of text similarity in `HYBRID` |
+| `casehub.template.corpus-paths` | — | Quarkus: template corpus files (platform's key), comma-separated `classpath:`/file/directory; a missing entry fails startup |
+| `casehub.template.score-threshold` | `0.5` | Quarkus: platform's minimum match score |
+| `casehub.langchain4j.template.corpus-paths` | — | Spring: template corpus files, as above |
+| `casehub.langchain4j.template.score-threshold` | `0.5` | Spring: minimum match score |
+| `casehub.langchain4j.template.adaptive.enabled` | `false` | Adaptive LLM tier (build time in Quarkus) |
+| `casehub.langchain4j.template.adaptive.chat-model` | the only `ChatModel` | Spring: bean name of the classifying model |
+| `casehub.langchain4j.template.adaptive.confidence-threshold` | `0.8` | Lowest classification confidence accepted |
+| `casehub.langchain4j.template.adaptive.seed-variations` | `false` | Seed paraphrases of every pattern at startup |
+| `casehub.langchain4j.template.adaptive.cache.positive-ttl` / `negative-ttl` / `max-entries` | `24h` / `1h` / `10000` | Classification cache |
 
 audit and tenancy have no configuration.
 
@@ -687,6 +798,7 @@ Runnable, offline examples live in the `examples` module, each with a test:
   merge passages several queries found ([recipe](query-rewriting.md)).
 - `SimulationExample` — capture a model's answer into a corpus file, then replay it offline.
 - `CaseMemoryExample` — retain two support cases, retrieve the closer one, record an outcome.
+- `TemplateExample` — an off-form answer is reprompted, the accepted one is bound to a sealed `Decision`.
 
 ```bash
 mvn test -pl examples -am
