@@ -1,15 +1,22 @@
 package io.casehub.langchain4j.template;
 
+import io.casehub.template.registry.CollisionDetector;
 import io.casehub.template.registry.CorpusLoader;
 import io.casehub.template.registry.LanguageFamilyRegistry;
 import io.casehub.template.registry.MatchingStrategy;
 import io.casehub.template.registry.NlpTokenizerFactory;
+import io.casehub.template.registry.TemplateDefinition;
 import io.casehub.template.registry.TemplateNamespace;
 import io.casehub.template.registry.UnifiedTemplateRegistry;
+import io.casehub.template.registry.VariationSeeder;
+import io.casehub.template.registry.llm.AdaptiveTemplateRegistry;
+import io.casehub.template.registry.llm.ClassificationCache;
+import io.casehub.template.registry.llm.LlmAdaptiveFallback;
 import io.casehub.template.registry.nlp.CompositeNlpTokenizerFactory;
 import io.casehub.template.registry.nlp.NlpTemplateRegistry;
 import io.casehub.template.registry.nlp.svo.OpenNlpTokenizerFactory;
 import io.casehub.template.registry.nlp.svo.SvoMatchingStrategy;
+import org.jboss.logging.Logger;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -17,9 +24,12 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Builds platform template registries and loads corpus files into them, without CDI or Spring.
@@ -31,6 +41,7 @@ import java.util.Objects;
 public final class TemplateRegistries {
 
     static final String CLASSPATH_PREFIX = "classpath:";
+    private static final Logger LOG = Logger.getLogger(TemplateRegistries.class);
 
     private TemplateRegistries() {}
 
@@ -38,6 +49,50 @@ public final class TemplateRegistries {
     public static UnifiedTemplateRegistry nlp(double scoreThreshold) {
         NlpParts parts = NlpParts.create();
         return new NlpTemplateRegistry(parts.tokenizers(), parts.families(), parts.strategies(), scoreThreshold);
+    }
+
+    /**
+     * The adaptive registry: the NLP tiers first, then the model classifies phrasings they miss; accepted
+     * classifications are cached and learned as variations. Calls the model; opt-in only.
+     */
+    public static UnifiedTemplateRegistry adaptive(double scoreThreshold, AdaptiveOptions options) {
+        Objects.requireNonNull(options, "options");
+        NlpParts parts = NlpParts.create();
+        return new AdaptiveTemplateRegistry(parts.tokenizers(), parts.families(), parts.strategies(), scoreThreshold,
+                new LlmAdaptiveFallback(options.chatModel()), options.confidenceThreshold(),
+                new ClassificationCache(options.positiveTtl(), options.negativeTtl(), options.maxEntries()));
+    }
+
+    /**
+     * Expands each template of a namespace with seeded variations (dropping those that collide with other
+     * templates) and re-registers it with {@code replaceOrRegister}, so it works on a namespace that is
+     * already loaded. Mirrors platform's {@code VariationSeedingService}, which uses {@code register}.
+     * Re-registering resets that namespace's learned state, so call it at startup, after loading.
+     */
+    public static TemplateNamespace seedVariations(UnifiedTemplateRegistry registry, VariationSeeder seeder,
+                                                   TemplateNamespace namespace) {
+        Objects.requireNonNull(registry, "registry");
+        Objects.requireNonNull(seeder, "seeder");
+        Map<String, TemplateDefinition> expanded = new LinkedHashMap<>();
+        for (TemplateDefinition definition : namespace.templates().values()) {
+            List<String> variations = seeder.seed(definition, namespace.language());
+            List<CollisionDetector.Collision> collisions = CollisionDetector.detect(variations,
+                    definition.variables(), namespace.name(), definition.name(), registry);
+            Set<String> colliding = collisions.stream().map(CollisionDetector.Collision::variation)
+                    .collect(Collectors.toSet());
+            for (CollisionDetector.Collision collision : collisions) {
+                LOG.warnf("Variation '%s' for %s:%s collides with %s:%s; rejected", collision.variation(),
+                        namespace.name(), definition.name(), collision.collidingNamespace(),
+                        collision.collidingTemplate());
+            }
+            List<String> patterns = new ArrayList<>(definition.patterns());
+            variations.stream().filter(v -> !colliding.contains(v) && !patterns.contains(v)).forEach(patterns::add);
+            expanded.put(definition.name(), new TemplateDefinition(definition.name(), patterns,
+                    definition.variables(), definition.messageFormat()));
+        }
+        TemplateNamespace result = new TemplateNamespace(namespace.name(), expanded, namespace.language());
+        registry.replaceOrRegister(result);
+        return result;
     }
 
     /** Reads the namespaces of every configured corpus path; blank entries are skipped. */
