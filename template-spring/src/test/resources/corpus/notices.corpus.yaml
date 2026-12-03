@@ -1,0 +1,10 @@
+namespace: notices
+language: en
+templates:
+  hold:
+    patterns:
+      - "Hold the transfer for ${days} days"
+    variables:
+      days:
+        type: string
+    message-format: "Hold for {$days} days"

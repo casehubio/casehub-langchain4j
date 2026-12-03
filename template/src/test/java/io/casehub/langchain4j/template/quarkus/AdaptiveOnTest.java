@@ -1,6 +1,7 @@
 package io.casehub.langchain4j.template.quarkus;
 
 import io.casehub.langchain4j.template.TemplateAnswers;
+import io.casehub.langchain4j.template.TemplateRenderer;
 import io.casehub.langchain4j.template.quarkus.TestRecords.Approve;
 import io.casehub.langchain4j.template.quarkus.TestRecords.Decision;
 import io.casehub.template.registry.UnifiedTemplateRegistry;
@@ -23,7 +24,9 @@ class AdaptiveOnTest {
     public static class Adaptive implements QuarkusTestProfile {
         @Override
         public Map<String, String> getConfigOverrides() {
-            return Map.of("casehub.langchain4j.template.adaptive.enabled", "true");
+            return Map.of("casehub.langchain4j.template.adaptive.enabled", "true",
+                    "casehub.template.corpus-paths",
+                    "classpath:corpus/payments.corpus.yaml,classpath:corpus/notices.corpus.yaml");
         }
     }
 
@@ -33,6 +36,14 @@ class AdaptiveOnTest {
     TemplateAnswers answers;
     @Inject
     TestChatModel chatModel;
+
+    @Inject
+    TemplateRenderer renderer;
+
+    @Test
+    void adaptiveRegistry_usesPlatformsMessageFormatResolver() {
+        assertThat(renderer.render("notices", "hold", Map.of("days", 3))).isEqualTo("MF2 {days=3}");
+    }
 
     @Test
     void adaptiveRegistry_classifiesNovelPhrasing() {
