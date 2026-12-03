@@ -12,6 +12,7 @@ import io.casehub.template.registry.UnifiedTemplateRegistry;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -45,6 +46,17 @@ class TemplateBinderTest {
                 Map.of("amount", "5k", "account", "GB82")));
         assertThat(binding).isEqualTo(new Binding.Failed<Approve>(
                 new BindingFailure("approve-transfer", "amount", "5k", "BigDecimal")));
+    }
+
+    @Test
+    void bind_ambiguousNumbers_fail() {
+        TemplateBinder<Approve> binder = TemplateBinder.of(Approve.class);
+        for (String amount : List.of("1,5", "€5,00", "1e3", "5E3", "12,34,567")) {
+            assertThat(binder.bind(match("approve-transfer", Map.of("amount", amount, "account", "GB82"))))
+                    .as(amount).isInstanceOf(Binding.Failed.class);
+        }
+        assertThat(binder.bind(match("approve-transfer", Map.of("amount", "1,234,567.50", "account", "GB82"))))
+                .isEqualTo(new Binding.Bound<>(new Approve(new BigDecimal("1234567.50"), "GB82")));
     }
 
     @Test

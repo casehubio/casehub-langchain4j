@@ -27,13 +27,16 @@ import java.util.regex.Pattern;
  * {@code boolean} (or boxed), {@link BigDecimal} or {@link BigInteger}.
  *
  * <p>Values are never guessed: a value that does not convert is a {@link Binding.Failed}. Numbers
- * tolerate prose formatting (currency symbols {@code £ $ €}, separators {@code ,} and {@code _}) but
- * not scaling suffixes ({@code 5k} fails). Type errors are developer errors and throw
+ * tolerate prose formatting (currency symbols {@code £ $ €}, {@code _}, commas as thousands separators)
+ * but not scaling suffixes ({@code 5k}), decimal commas ({@code 1,5}) or exponents ({@code 1e3}); a dot
+ * is the decimal point. Type errors are developer errors and throw
  * {@link IllegalStateException}.
  */
 public final class TemplateBinder<T> {
 
-    private static final Pattern NUMBER_NOISE = Pattern.compile("[£$€,_\\s]");
+    private static final Pattern NUMBER_NOISE = Pattern.compile("[£$€_\\s]");
+    /** Plain digits, or commas only as thousands separators; optional decimals; no exponent. */
+    private static final Pattern PROSE_NUMBER = Pattern.compile("[+-]?(\\d{1,3}(,\\d{3})+|\\d+)(\\.\\d+)?");
     private static final Set<Class<?>> SCALARS = Set.of(String.class, int.class, Integer.class, long.class,
             Long.class, double.class, Double.class, boolean.class, Boolean.class, BigDecimal.class, BigInteger.class);
 
@@ -200,7 +203,11 @@ public final class TemplateBinder<T> {
                     default -> null;
                 };
             }
-            BigDecimal number = new BigDecimal(NUMBER_NOISE.matcher(raw).replaceAll(""));
+            String digits = NUMBER_NOISE.matcher(raw).replaceAll("");
+            if (!PROSE_NUMBER.matcher(digits).matches()) {
+                return null;   // "1,5", "€5,00", "1e3": ambiguous or not prose, never guessed
+            }
+            BigDecimal number = new BigDecimal(digits.replace(",", ""));
             if (type == BigDecimal.class) {
                 return number;
             }

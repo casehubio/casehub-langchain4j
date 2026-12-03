@@ -646,7 +646,8 @@ sealed interface Decision permits Approve, Reject {}
 
 Components may be `String`, an enum (matched by name, any case), `int`, `long`, `double`, `boolean`
 (also `yes`/`no`), their boxed forms, `BigDecimal` or `BigInteger`. Numbers accept currency symbols
-and thousands separators (`£5,000`) but no scaling (`5k` is rejected, never guessed). A record that
+and commas as thousands separators (`£5,000`); a dot is the decimal point. Scaling (`5k`), decimal
+commas (`1,5`) and exponents (`1e3`) are rejected, never guessed. A record that
 does not fit its template fails on first use with `IllegalStateException`.
 
 **The AI service returns `String`.** Attach the guardrail and bind the answer:
