@@ -6,7 +6,10 @@ import io.casehub.template.registry.TemplateMatch.NearMiss;
 import io.casehub.template.registry.TemplateMatch.Unmatched;
 import io.casehub.template.registry.UnifiedTemplateRegistry;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
@@ -14,7 +17,7 @@ import java.util.regex.Pattern;
  *
  * <p>Models rarely answer with the bare sentence: they wrap it ("Sure! … Let me know …"). The whole
  * text is tried first; when it is not a match, each sentence and line is tried in order and the first
- * match wins. Without any match the first near miss is returned (whole text first), else
+ * match wins (with expected templates given, the first match of one of them). Without any match the first near miss is returned (whole text first), else
  * {@link Unmatched} with the original text. An unknown namespace is a developer error and propagates
  * platform's {@link IllegalArgumentException}.
  */
@@ -38,26 +41,43 @@ public final class TemplateExtractor {
     }
 
     public TemplateMatch extract(String namespace, String text) {
+        return extract(namespace, text, null);
+    }
+
+    /**
+     * Like {@link #extract(String, String)}, but prefers the expected templates: a later sentence matching
+     * one of them wins over an earlier sentence matching another template of the namespace. Without any
+     * expected match, the first match of any template is returned (the caller sees which one).
+     */
+    public TemplateMatch extract(String namespace, String text, Set<String> expectedTemplates) {
         Objects.requireNonNull(namespace, "namespace");
         String original = text == null ? "" : text;
         String whole = clean(original);
-        TemplateMatch first = registry.match(namespace, whole);
-        if (first instanceof Matched) {
-            return first;
-        }
-        NearMiss nearMiss = first instanceof NearMiss n ? n : null;
+        List<String> candidates = new ArrayList<>();
+        candidates.add(whole);
         for (String part : SENTENCE_BREAK.split(whole)) {
             String sentence = clean(part);
-            if (sentence.isEmpty() || sentence.equals(whole)) {
-                continue;
+            if (!sentence.isEmpty() && !sentence.equals(whole)) {
+                candidates.add(sentence);
             }
-            TemplateMatch match = registry.match(namespace, sentence);
-            if (match instanceof Matched) {
-                return match;
-            }
-            if (nearMiss == null && match instanceof NearMiss n) {
+        }
+        Matched firstMatch = null;
+        NearMiss nearMiss = null;
+        for (String candidate : candidates) {
+            TemplateMatch match = registry.match(namespace, candidate);
+            if (match instanceof Matched matched) {
+                if (expectedTemplates == null || expectedTemplates.contains(matched.templateName())) {
+                    return matched;
+                }
+                if (firstMatch == null) {
+                    firstMatch = matched;
+                }
+            } else if (nearMiss == null && match instanceof NearMiss n) {
                 nearMiss = n;
             }
+        }
+        if (firstMatch != null) {
+            return firstMatch;
         }
         return nearMiss != null ? nearMiss : new Unmatched(original);
     }

@@ -37,6 +37,12 @@ class TemplateAnswersTest {
     }
 
     @Test
+    void bind_prefersSentenceOfTheRequestedType() {
+        assertThat(answers.bind("payments", TemplateTestSupport.REJECT + ". " + TemplateTestSupport.APPROVE,
+                Approve.class)).isEqualTo(new Approve(new BigDecimal("5000"), "GB82-WEST-1234"));
+    }
+
+    @Test
     void tryBind_emptyOnFailure() {
         assertThat(answers.tryBind("payments", "The weather is nice today.", Decision.class)).isEmpty();
         assertThat(answers.tryBind("payments", TemplateTestSupport.REJECT, Decision.class)).isPresent();
