@@ -60,6 +60,11 @@
 
         <!-- Test -->
         <dependency>
+            <groupId>io.casehub</groupId>
+            <artifactId>casehub-platform</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
             <groupId>io.casehub.langchain4j</groupId>
             <artifactId>casehub-langchain4j-tracking-core</artifactId>
             <version>${project.version}</version>
