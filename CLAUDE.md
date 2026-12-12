@@ -50,6 +50,7 @@ CI syncs local guides into parent's copies automatically.
 ## Project Type
 
 **Type:** java
+**Stack:** Java 21, Quarkus 3.39.3, LangChain4j 1.19.0, Spring Boot 4.1.1
 
 ---
 
@@ -63,6 +64,24 @@ check for an active issue. If none, run issue-workflow Phase 1 first.
 
 ---
 
+## Documentation Index
+
+| Topic | Document | Section |
+|-------|----------|---------|
+| Module architecture & CDI conventions | `docs/guides/contributor-guide.md` | §Module Architecture |
+| Spring conventions & auto-configuration | `docs/guides/contributor-guide.md` | §Spring Conventions |
+| Test conventions | `docs/guides/contributor-guide.md` | §Test Conventions |
+| Getting started & module reference | `docs/guides/consumer-guide.md` | §Getting Started |
+| Audit module (tamper-evident LLM call trail) | `docs/guides/consumer-guide.md` | §audit |
+| Tenancy module (tenant isolation) | `docs/guides/consumer-guide.md` | §tenancy |
+| Governance module (trust gate for tool calls) | `docs/guides/consumer-guide.md` | §governance |
+| Hybrid search (neocortex retrieval) | `docs/guides/consumer-guide.md` | §hybrid-search |
+| CBR memory (case-based reasoning) | `docs/guides/consumer-guide.md` | §cbr-memory |
+| Simulation (corpus-driven tests) | `docs/guides/consumer-guide.md` | §simulation |
+| Configuration reference | `docs/guides/consumer-guide.md` | §Configuration Reference |
+
+---
+
 ## Build & Test
 
 ```bash
@@ -70,8 +89,6 @@ mvn install -DskipTests -q              # install all modules
 mvn clean test                           # full test suite
 mvn clean test -pl audit-core            # single module
 ```
-
-**Versions:** Quarkus `3.39.3`, LangChain4j `1.19.0`, Spring Boot `4.1.1`
 
 **Versions:** Quarkus `3.39.3`, casehub `0.4-SNAPSHOT`. Bump together across all repos.
 
@@ -84,7 +101,6 @@ langchain4j applications without replacing their chosen providers or stores.
 
 Three decorators (wrap existing LC4j beans) and one implementation (hybrid search).
 
----
 
 ---
 
@@ -93,7 +109,6 @@ Three decorators (wrap existing LC4j beans) and one implementation (hybrid searc
 Full design documentation in the engine repository:
 `https://github.com/casehubio/engine/tree/main/docs/specs/casehub-langchain4j/`
 
----
 
 ---
 
