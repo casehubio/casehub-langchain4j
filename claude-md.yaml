@@ -1,0 +1,30 @@
+name: casehub-langchain4j
+github: casehubio/casehub-langchain4j
+work_tracking: true
+build:
+  commands:
+  - 'mvn install -DskipTests -q              # install all modules'
+  - 'mvn clean test                           # full test suite'
+  - 'mvn clean test -pl audit-core            # single module'
+  notes:
+  - '**Versions:** Quarkus `3.39.3`, LangChain4j `1.19.0`, Spring Boot `4.1.1`'
+repo_sections:
+- title: What This Is
+  content: 'Enterprise enrichment for LangChain4j. Adds audit, tenancy, and governance to existing
+
+    langchain4j applications without replacing their chosen providers or stores.
+
+
+    Three decorators (wrap existing LC4j beans) and one implementation (hybrid search).
+
+
+    ---'
+- title: Design Specs
+  content: 'Full design documentation in the engine repository:
+
+    `https://github.com/casehubio/engine/tree/main/docs/specs/casehub-langchain4j/`
+
+
+    ---'
+repo_key: casehub-langchain4j
+project_type: java
