@@ -2,6 +2,40 @@
 
 **Name:** casehub-langchain4j
 
+## CaseHub Platform Context
+
+This repo is one of 31 in the CaseHub platform — a multi-repo Quarkus/Java
+infrastructure stack for accountable multi-agent AI systems. You are working
+in ONE repo. Other repos own adjacent capabilities. Before designing anything,
+check what already exists and where boundaries are.
+
+**Pre-release discipline:**
+- Best design is paramount — APIs can change across repos. No backward compatibility constraints.
+- Right work in the right repo. Check platform docs first: does this already exist? Is this the right owner?
+- Check decisions against the platform for coherence. Don't reinvent what another repo provides.
+
+**Documentation — read via parent, write locally:**
+
+Read all docs — including this repo's — through parent:
+- `../parent/docs/INDEX.md` — start here, links to every repo and topic
+- `../parent/docs/brief/PLATFORM-BRIEF.md` — full capability catalog
+- `../parent/docs/repos/<name>/` — any repo's guides via submodule
+- GitHub fallback: `https://raw.githubusercontent.com/casehubio/parent/main/docs/`
+
+Parent aggregates all 31 repos as submodules under `docs/repos/<name>/`.
+That includes this repo — don't follow links back into your own repo
+through parent; you're already here.
+
+Parent is READ-ONLY. Never commit or write to parent.
+
+Write guide updates to this repo's local copies:
+- `docs/guides/consumer-guide.md`
+- `docs/guides/contributor-guide.md`
+
+CI syncs local guides into parent's copies automatically.
+
+---
+
 ## Project Type
 
 **Type:** java
@@ -14,45 +48,28 @@
 Enterprise enrichment for LangChain4j. Adds audit, tenancy, and governance to existing
 langchain4j applications without replacing their chosen providers or stores.
 
-Three decorators (wrap existing LC4j beans) and one implementation (hybrid search, filling
-LC4j's acknowledged gap #4087).
-
-## Design Specs
-
-Full design documentation lives in the engine repository:
-- `https://github.com/casehubio/engine/tree/main/docs/specs/casehub-langchain4j/STRATEGY.md` — positioning and expansion policy
-- `https://github.com/casehubio/engine/tree/main/docs/specs/casehub-langchain4j/decisions.md` — 8 design decisions
-- `https://github.com/casehubio/engine/tree/main/docs/specs/casehub-langchain4j/2026-09-24-casehub-langchain4j-design.md` — architecture overview
-- `https://github.com/casehubio/engine/tree/main/docs/specs/casehub-langchain4j/2026-09-24-phase-1-enterprise-concerns.md` — Phase 1 implementation spec
-- `https://github.com/casehubio/engine/tree/main/docs/specs/casehub-langchain4j/2026-09-24-phase-2-enterprise-implementations.md` — Phase 2 spec
-- `https://github.com/casehubio/engine/tree/main/docs/specs/casehub-langchain4j/2026-09-24-phase-3-application-showcase.md` — Phase 3 spec
+Three decorators (wrap existing LC4j beans) and one implementation (hybrid search).
 
 ---
 
 ## Work Tracking
 
 **Issue tracking:** enabled
-
-All implementation work must be linked to a GitHub issue:
-- Before starting implementation, create an epic + child issues (or confirm an existing issue)
-- All commits reference an issue: `Refs #N` (work in progress) or `Closes #N` (completes the issue)
-- When staged changes span multiple concerns, split into separate commits with separate issue references
-
 **Repository:** casehubio/casehub-langchain4j
+
+All commits reference an issue — `Refs #N` or `Closes #N`.
 
 ---
 
 ## Build & Test
 
 ```bash
-mvn install -DskipTests -q                   # install all modules
-mvn clean test                               # full test suite
-mvn clean test -pl audit-core                # single module
+mvn install -DskipTests -q              # install all modules
+mvn clean test                           # full test suite
+mvn clean test -pl audit-core            # single module
 ```
 
-Quarkus version: `3.39.3`
-LangChain4j version: `1.19.0` (`langchain4j-agentic` `1.19.0-beta29`)
-Spring Boot version: `4.1.1`
+**Versions:** Quarkus `3.39.3`, LangChain4j `1.19.0`, Spring Boot `4.1.1`
 
 ---
 
@@ -69,11 +86,14 @@ Plus: `bom` (BOM), `examples` (not published).
 
 ---
 
+## Design Specs
+
+Full design documentation in the engine repository:
+`https://github.com/casehubio/engine/tree/main/docs/specs/casehub-langchain4j/`
+
+---
+
 ## IntelliJ MCP Tools
 
-Two IntelliJ MCP servers are available (`mcp__intellij__*` and `mcp__intellij-index__*`).
-Before using Bash tools, check whether the operation can be performed via IntelliJ — it is
-often more correct, faster, and less error-prone.
-
-Use `mcp__intellij-index__*` for code navigation (it supports auto-opening projects via
-`project_path`). Never ask the user to open a project manually.
+Two servers available: `mcp__intellij__*` and `mcp__intellij-index__*`. Prefer
+IntelliJ over Bash for all code navigation. Check availability at session start.
